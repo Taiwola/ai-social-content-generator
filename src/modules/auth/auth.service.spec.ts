@@ -1,27 +1,109 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AuthService } from './auth.service';
+import { AuthorizationCode } from './entities/auth.entity';
 
 describe('AuthService', () => {
   let service: AuthService;
+  let module: TestingModule;
+  let temporaryDirectory: string;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [AuthService],
+    temporaryDirectory = await mkdtemp(join(tmpdir(), 'auth-service-'));
+    const storagePath = join(temporaryDirectory, 'authorization-codes.json');
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AuthService,
+          useFactory: () => new AuthService(storagePath),
+        },
+      ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+    await rm(temporaryDirectory, { recursive: true, force: true });
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
-  it('should store, retrieve, and clear a challenge', async () => {
-    await service.storeChallenge('stored-challenge');
+  it('stores concurrent authorization attempts separately and redeems each once', async () => {
+    const verifiers = [
+      service.generateCodeVerifier(),
+      service.generateCodeVerifier(),
+    ];
+    const requests = verifiers.map((verifier, index) => ({
+      client_id: `client-${index}`,
+      user_id: `user-${index}`,
+      code_challenge: service.generateCodeChallenge(verifier),
+      code_challenge_method: 'S256',
+    }));
 
-    await expect(service.getStoredChallenge()).resolves.toBe('stored-challenge');
+    const authorizations = await Promise.all(
+      requests.map((request) => service.createAuthorizationCode(request)),
+    );
 
-    await service.clearChallenge();
-    await expect(service.getStoredChallenge()).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(authorizations[0].code).not.toBe(authorizations[1].code);
+
+    const storedRecords = JSON.parse(
+      await readFile(
+        join(temporaryDirectory, 'authorization-codes.json'),
+        'utf8',
+      ),
+    ) as AuthorizationCode[];
+    expect(storedRecords).toHaveLength(2);
+    expect(storedRecords.every((record) => record.used_at === null)).toBe(true);
+    expect(storedRecords[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        code_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        client_id: 'client-0',
+        user_id: 'user-0',
+        code_challenge: requests[0].code_challenge,
+        code_challenge_method: 'S256',
+        expires_at: expect.any(String),
+        used_at: null,
+      }),
+    );
+    expect(storedRecords[0].code_hash).not.toBe(authorizations[0].code);
+
+    await Promise.all(
+      authorizations.map((authorization, index) =>
+        service.redeemAuthorizationCode(authorization.code, verifiers[index]),
+      ),
+    );
+
+    await expect(
+      service.redeemAuthorizationCode(authorizations[0].code, verifiers[0]),
+    ).rejects.toThrow('already used');
+  });
+
+  it('does not consume an authorization code when the verifier is wrong', async () => {
+    const verifier = service.generateCodeVerifier();
+    const authorization = await service.createAuthorizationCode({
+      client_id: 'client',
+      user_id: 'user',
+      code_challenge: service.generateCodeChallenge(verifier),
+      code_challenge_method: 'S256',
+    });
+
+    await expect(
+      service.redeemAuthorizationCode(
+        authorization.code,
+        service.generateCodeVerifier(),
+      ),
+    ).rejects.toThrow('Invalid code verifier');
+
+    await expect(
+      service.redeemAuthorizationCode(authorization.code, verifier),
+    ).resolves.toMatchObject({ client_id: 'client', user_id: 'user' });
   });
 });

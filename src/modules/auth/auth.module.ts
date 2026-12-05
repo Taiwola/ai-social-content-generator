@@ -4,6 +4,11 @@ import { AuthController } from './auth.controller';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [
+    {
+      provide: AuthService,
+      useFactory: () => new AuthService(),
+    },
+  ],
 })
 export class AuthModule {}

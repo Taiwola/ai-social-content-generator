@@ -33,6 +33,33 @@
 $ npm install
 ```
 
+## Authorization code challenge flow
+
+1. Generate a PKCE verifier with `GET /auth/verifier`, then calculate its
+   SHA-256 base64url challenge.
+2. Create an authorization attempt with `POST /auth/challenge`:
+
+   ```json
+   {
+     "client_id": "demo-client",
+     "user_id": "user-123",
+     "code_challenge": "<S256 challenge>",
+     "code_challenge_method": "S256"
+   }
+   ```
+
+   The response contains a one-time `code` and `expires_at`. The server stores
+   the code's hash and attempt metadata in `.temp/authorization-codes.json`.
+   Codes expire after 10 minutes.
+3. Exchange it once with `POST /auth/verify-challenge`:
+
+   ```json
+   {
+     "code": "<authorization code>",
+     "code_verifier": "<original PKCE verifier>"
+   }
+   ```
+
 ## Compile and run the project
 
 ```bash

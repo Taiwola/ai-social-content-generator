@@ -1,6 +1,19 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, BadRequestException, ParseUUIDPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { CodeChallengeDto, CreateAuthDto } from './dto/create-auth.dto';
+import {
+  CreateAuthDto,
+  CreateAuthorizationCodeDto,
+  RedeemAuthorizationCodeDto,
+} from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 
 @Controller('auth')
@@ -13,29 +26,17 @@ export class AuthController {
   }
 
   @Post('challenge')
-  async generateCodeChallenge(@Body() createCodeChallengeDto: CodeChallengeDto) {
-    const challenge = await this.authService.generateCodeChallenge(createCodeChallengeDto.verifier)
-    await this.authService.storeChallenge(challenge);
-
-    return challenge
+  createAuthorizationCode(@Body() createDto: CreateAuthorizationCodeDto) {
+    return this.authService.createAuthorizationCode(createDto);
   }
 
   @Post('verify-challenge')
-  async verifyChallenge(@Body() verifycodeChallengeDto: CodeChallengeDto) {
-    const storedChallenge = await this.authService.getStoredChallenge().catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') {
-        throw new BadRequestException("No code challenge found")
-      }
-      throw error
-    })
-    const verify = await this.authService.verifyChallenge(verifycodeChallengeDto.verifier, storedChallenge)
-
-    if (!verify) {
-      throw new BadRequestException("Invalid code verifier")
-    }
-
-    await this.authService.clearChallenge();
-    return { verified: true }
+  async verifyChallenge(@Body() redeemDto: RedeemAuthorizationCodeDto) {
+    await this.authService.redeemAuthorizationCode(
+      redeemDto.code,
+      redeemDto.code_verifier,
+    );
+    return { verified: true };
   }
 
   @Get()
@@ -44,8 +45,8 @@ export class AuthController {
   }
 
   @Get('verifier')
-  async generateCodeVerifier() {
-    return this.authService.generateCodeVerifier()
+  generateCodeVerifier() {
+    return this.authService.generateCodeVerifier();
   }
 
   @Get(':id')
