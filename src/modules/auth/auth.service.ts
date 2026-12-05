@@ -15,12 +15,7 @@ const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 export class AuthService {
   private storageQueue: Promise<void> = Promise.resolve();
 
-  constructor(
-    private readonly authorizationCodesFilePath = join(
-      process.cwd(),
-      '.temp',
-      'authorization-codes.json',
-    ),
+  constructor(private readonly authorizationCodesFilePath: string
   ) {}
 
   create(createAuthDto: CreateAuthDto) {

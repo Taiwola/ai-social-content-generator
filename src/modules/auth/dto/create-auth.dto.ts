@@ -1,13 +1,27 @@
-export class CreateAuthDto {}
+import { IsNotEmpty, IsString } from 'class-validator';
+
+export class CreateAuthDto { }
 
 export class CreateAuthorizationCodeDto {
-  client_id!: string;
-  user_id!: string;
-  code_challenge!: string;
-  code_challenge_method!: string;
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+    @IsNotEmpty()
+    @IsString()
+    user_id!: string;
+    @IsNotEmpty()
+    @IsString()
+    code_challenge!: string;
+    @IsNotEmpty()
+    @IsString()
+    code_challenge_method!: string;
 }
 
 export class RedeemAuthorizationCodeDto {
-  code!: string;
-  code_verifier!: string;
+    @IsNotEmpty()
+    @IsString()
+    code!: string;
+    @IsNotEmpty()
+    @IsString()
+    code_verifier!: string;
 }
