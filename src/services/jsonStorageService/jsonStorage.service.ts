@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import type { AuthorizationCode } from '../../modules/auth/entities/auth.entity';
+import type { AuthorizationCodeStorage } from './authorization-code-storage.interface';
 
 @Injectable()
-export class JsonStorageService {
+export class JsonStorageService implements AuthorizationCodeStorage {
   private storageQueue: Promise<void> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}

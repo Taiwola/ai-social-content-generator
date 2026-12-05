@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { AuthService } from './auth.service';
 import { AuthorizationCode } from './entities/auth.entity';
 import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
+import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -19,7 +20,7 @@ describe('AuthService', () => {
     module = await Test.createTestingModule({
       providers: [
         {
-          provide: JsonStorageService,
+          provide: AUTHORIZATION_CODE_STORAGE,
           useFactory: () => new JsonStorageService(storagePath),
         },
         AuthService,

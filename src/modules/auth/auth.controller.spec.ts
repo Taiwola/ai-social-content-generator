@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
+import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -12,7 +13,7 @@ describe('AuthController', () => {
       controllers: [AuthController],
       providers: [
         {
-          provide: JsonStorageService,
+          provide: AUTHORIZATION_CODE_STORAGE,
           useFactory: () =>
             new JsonStorageService(
               join(process.cwd(), '.temp', 'authorization-codes.json'),

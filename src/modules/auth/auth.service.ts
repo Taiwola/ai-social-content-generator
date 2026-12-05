@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import {
   CreateAuthDto,
@@ -6,13 +6,17 @@ import {
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
-import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
+import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
+import type { AuthorizationCodeStorage } from '../../services/jsonStorageService/authorization-code-storage.interface';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly jsonStorageService: JsonStorageService) {}
+  constructor(
+    @Inject(AUTHORIZATION_CODE_STORAGE)
+    private readonly authorizationCodeStorage: AuthorizationCodeStorage,
+  ) {}
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';
@@ -62,7 +66,7 @@ export class AuthService {
       used_at: null,
     };
 
-    await this.jsonStorageService.updateAuthorizationCodes((records) => {
+    await this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
       records.push(record);
     });
 
@@ -86,7 +90,7 @@ export class AuthService {
       throw new BadRequestException('Invalid code verifier');
     }
 
-    return this.jsonStorageService.updateAuthorizationCodes((records) => {
+    return this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
       const codeHash = this.hashAuthorizationCode(code);
       const record = records.find((item) => item.code_hash === codeHash);
 
