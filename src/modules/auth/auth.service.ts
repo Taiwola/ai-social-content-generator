@@ -65,6 +65,7 @@ export class AuthService {
     });
   }
 
+  // TO VERIFY THE CHALLENGE, WE NEED TO REGENERATE THE CHALLENGE FROM THE VERIFIER AND COMPARE IT WITH THE STORED CHALLENGE
   async verifyChallenge(verifier: string, challenge: string): Promise<boolean> {
     const calculateChallenge = await this.generateCodeChallenge(verifier)
 
