@@ -1,22 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import {
   CreateAuthDto,
   CreateAuthorizationCodeDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
+import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
-  private storageQueue: Promise<void> = Promise.resolve();
-
-  constructor(private readonly authorizationCodesFilePath: string
-  ) {}
+  constructor(private readonly jsonStorageService: JsonStorageService) {}
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';
@@ -56,6 +52,7 @@ export class AuthService {
       id: randomUUID(),
       code_hash: this.hashAuthorizationCode(code),
       client_id: input.client_id,
+      // the user id come from the request body, but in a real application, it should be derived from the authenticated user context
       user_id: input.user_id,
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
@@ -65,10 +62,8 @@ export class AuthService {
       used_at: null,
     };
 
-    await this.withStorageLock(async () => {
-      const records = await this.readAuthorizationCodes();
+    await this.jsonStorageService.updateAuthorizationCodes((records) => {
       records.push(record);
-      await this.writeAuthorizationCodes(records);
     });
 
     return { code, expires_at: record.expires_at };
@@ -91,8 +86,7 @@ export class AuthService {
       throw new BadRequestException('Invalid code verifier');
     }
 
-    return this.withStorageLock(async () => {
-      const records = await this.readAuthorizationCodes();
+    return this.jsonStorageService.updateAuthorizationCodes((records) => {
       const codeHash = this.hashAuthorizationCode(code);
       const record = records.find((item) => item.code_hash === codeHash);
 
@@ -111,7 +105,6 @@ export class AuthService {
       }
 
       record.used_at = new Date().toISOString();
-      await this.writeAuthorizationCodes(records);
       return record;
     });
   }
@@ -144,71 +137,5 @@ export class AuthService {
 
   private hashAuthorizationCode(code: string): string {
     return createHash('sha256').update(code).digest('hex');
-  }
-
-  private async readAuthorizationCodes(): Promise<AuthorizationCode[]> {
-    try {
-      const contents = await readFile(this.authorizationCodesFilePath, 'utf8');
-      const parsed: unknown = JSON.parse(contents);
-
-      if (
-        !Array.isArray(parsed) ||
-        !parsed.every((record) => this.isAuthorizationCode(record))
-      ) {
-        throw new Error('Authorization code file has an invalid format');
-      }
-
-      return parsed;
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'ENOENT'
-      ) {
-        return [];
-      }
-
-      throw error;
-    }
-  }
-
-  private isAuthorizationCode(value: unknown): value is AuthorizationCode {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      return false;
-    }
-
-    const record = value as Partial<AuthorizationCode>;
-    return (
-      typeof record.id === 'string' &&
-      typeof record.code_hash === 'string' &&
-      typeof record.client_id === 'string' &&
-      typeof record.user_id === 'string' &&
-      typeof record.code_challenge === 'string' &&
-      record.code_challenge_method === 'S256' &&
-      typeof record.expires_at === 'string' &&
-      Number.isFinite(Date.parse(record.expires_at)) &&
-      (typeof record.used_at === 'string' || record.used_at === null)
-    );
-  }
-
-  private async writeAuthorizationCodes(
-    records: AuthorizationCode[],
-  ): Promise<void> {
-    await mkdir(dirname(this.authorizationCodesFilePath), { recursive: true });
-    await writeFile(
-      this.authorizationCodesFilePath,
-      JSON.stringify(records, null, 2),
-      'utf8',
-    );
-  }
-
-  private async withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.storageQueue.then(operation, operation);
-    this.storageQueue = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
   }
 }

@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { join } from 'node:path';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -10,9 +12,13 @@ describe('AuthController', () => {
       controllers: [AuthController],
       providers: [
         {
-          provide: AuthService,
-          useFactory: () => new AuthService(),
+          provide: JsonStorageService,
+          useFactory: () =>
+            new JsonStorageService(
+              join(process.cwd(), '.temp', 'authorization-codes.json'),
+            ),
         },
+        AuthService,
       ],
     }).compile();
 

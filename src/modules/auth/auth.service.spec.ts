@@ -1,25 +1,28 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AuthService } from './auth.service';
 import { AuthorizationCode } from './entities/auth.entity';
+import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
 
 describe('AuthService', () => {
   let service: AuthService;
   let module: TestingModule;
   let temporaryDirectory: string;
+  let storagePath: string;
 
   beforeEach(async () => {
     temporaryDirectory = await mkdtemp(join(tmpdir(), 'auth-service-'));
-    const storagePath = join(temporaryDirectory, 'authorization-codes.json');
+    storagePath = join(temporaryDirectory, 'authorization-codes.json');
 
     module = await Test.createTestingModule({
       providers: [
         {
-          provide: AuthService,
-          useFactory: () => new AuthService(storagePath),
+          provide: JsonStorageService,
+          useFactory: () => new JsonStorageService(storagePath),
         },
+        AuthService,
       ],
     }).compile();
 
@@ -105,5 +108,20 @@ describe('AuthService', () => {
     await expect(
       service.redeemAuthorizationCode(authorization.code, verifier),
     ).resolves.toMatchObject({ client_id: 'client', user_id: 'user' });
+  });
+
+  it('rejects malformed authorization records in the JSON file', async () => {
+    await writeFile(storagePath, JSON.stringify([{ id: 'invalid' }]), 'utf8');
+
+    await expect(
+      service.createAuthorizationCode({
+        client_id: 'client',
+        user_id: 'user',
+        code_challenge: service.generateCodeChallenge(
+          service.generateCodeVerifier(),
+        ),
+        code_challenge_method: 'S256',
+      }),
+    ).rejects.toThrow('invalid format');
   });
 });
