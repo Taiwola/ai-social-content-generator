@@ -67,6 +67,8 @@ export class AuthService {
       user_id: pendingAuthorization.user_id,
       code_challenge: pendingAuthorization.code_challenge,
       code_challenge_method: 'S256',
+      redirect_uri: pendingAuthorization.redirect_uri,
+      scope: [...pendingAuthorization.scope],
       expires_at: new Date(
         Date.now() + AUTHORIZATION_CODE_TTL_MS,
       ).toISOString(),
