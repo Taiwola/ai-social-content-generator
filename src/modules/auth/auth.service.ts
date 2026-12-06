@@ -256,7 +256,11 @@ export class AuthService {
     }
 
     if (decision === 'deny') {
-      throw new BadRequestException('User denied consent');
+      return {
+        decision: 'denied',
+        redirect_uri: updatedRecord.redirect_uri,
+        state: updatedRecord.state,
+      };
     }
 
     const { code, expires_at } =
