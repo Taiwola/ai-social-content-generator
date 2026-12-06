@@ -31,8 +31,8 @@ export class AuthController {
   }
 
   @Post('challenge')
-  createAuthorizationCode(@Body() createDto: AuthorizationRequestDto) {
-    return this.authService.createAuthorizationCode(createDto);
+  createAuthorizationCode(@Body() createDto: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
+    return this.authService.createAuthorizationCode(createDto, req.user!.id);
   }
 
   @Post('verify-challenge')
@@ -52,7 +52,7 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @Get('oauth/authorize')
   async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
-    await this.authService.validateAuthorizationRequest(input);
+    await this.authService.createAuthorizationCode(input, req.user!.id);
 
      return { message: 'Authorization request is valid', userId: req.user?.id };
   }

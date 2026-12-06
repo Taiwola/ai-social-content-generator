@@ -51,6 +51,7 @@ export class AuthService {
 
   async createAuthorizationCode(
     input: AuthorizationRequestDto,
+    userId: string
   ): Promise<{ code: string; expires_at: string }> {
     await this.validateAuthorizationRequest(input);
 
@@ -60,7 +61,7 @@ export class AuthService {
       code_hash: this.hashAuthorizationCode(code),
       client_id: input.client_id,
       // the user id come from the request body, but in a real application, it should be derived from the authenticated user context
-      user_id: "user-id-placeholder",
+      user_id: userId,
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
       expires_at: new Date(
