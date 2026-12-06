@@ -48,12 +48,14 @@ export class AuthController {
     @Req() req: RequestWithMockUser,
   ) {
     const userId = req.user!.id;
-    await this.authService.decideConsent(
+    const { code, expires_at, redirect_uri, state } = await this.authService.decideConsent(
       pendingAuthorizationId,
       userId,
       body.decision,
     );
-    return { success: true };
+    return {
+      code, expires_at, redirect_uri, state
+    };
   }
 
 
