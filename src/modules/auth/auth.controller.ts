@@ -14,6 +14,7 @@ import {
 import { AuthService } from './auth.service';
 import {
   AuthorizationRequestDto,
+  ConsentDecisionDto,
   CreateAuthDto,
   RedeemAuthorizationCodeDto,
 } from './dto/create-auth.dto';
@@ -38,6 +39,22 @@ export class AuthController {
     );
     return { verified: true };
   }
+
+  @Post('oauth/authorize/:id/consent')
+  async decideConsent(
+    @Param('id', ParseUUIDPipe) pendingAuthorizationId: string,
+    @Body() body: ConsentDecisionDto,
+    @Req() req: RequestWithMockUser,
+  ) {
+    const userId = req.user!.id;
+    await this.authService.decideConsent(
+      pendingAuthorizationId,
+      userId,
+      body.decision,
+    );
+    return { success: true };
+  }
+
 
   @Get()
   findAll() {
