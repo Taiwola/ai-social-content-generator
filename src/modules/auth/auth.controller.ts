@@ -40,6 +40,7 @@ export class AuthController {
     return { verified: true };
   }
 
+  @UseGuards(AuthGuard)
   @Post('oauth/authorize/:id/consent')
   async decideConsent(
     @Param('id', ParseUUIDPipe) pendingAuthorizationId: string,
