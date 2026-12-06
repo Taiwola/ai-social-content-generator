@@ -61,3 +61,27 @@ export class ConsentDecisionDto {
      @IsIn(['approve', 'deny'])
     decision!: 'approve' | 'deny';
 }
+
+export class TokenRequestDto {
+    @Equals('authorization_code')
+    @IsNotEmpty()
+    @IsString()
+    grant_type!: string
+
+    @IsNotEmpty()
+    @IsString()
+    code!: string;
+
+    @IsNotEmpty()
+    @IsString()
+    redirect_uri!: string;
+
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+
+    @IsNotEmpty()
+    @IsString()
+    code_verifier!: string;
+
+}
