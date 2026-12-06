@@ -64,7 +64,6 @@ export class AuthService {
       id: randomUUID(),
       code_hash: this.hashAuthorizationCode(code),
       client_id: pendingAuthorization.client_id,
-      // the user id come from the request body, but in a real application, it should be derived from the authenticated user context
       user_id: pendingAuthorization.user_id,
       code_challenge: pendingAuthorization.code_challenge,
       code_challenge_method: 'S256',
@@ -211,6 +210,8 @@ export class AuthService {
       state: input.state,
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
+      decided_at: null,
+      status: 'pending',
       created_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + PENDING_AUTHORIZATION_TTL_MS).toISOString(),
       id: pendingRecordId,
