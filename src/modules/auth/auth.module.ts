@@ -12,7 +12,7 @@ import { MockAuthMiddleware } from './middleware/mock-auth.middleware';
 @Module({
   imports: [OAuthClientModule],
   controllers: [AuthController],
-  providers: [AuthService, MockAuthMiddleware],
+  providers: [AuthService],
 })
 export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

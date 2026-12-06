@@ -9,16 +9,17 @@ import {
   ParseUUIDPipe,
   Query,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
   AuthorizationRequestDto,
   CreateAuthDto,
-  CreateAuthorizationCodeDto,
   RedeemAuthorizationCodeDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthGuard } from './guard/auth.guard';
+import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
 
 @Controller('auth')
 export class AuthController {
@@ -50,10 +51,10 @@ export class AuthController {
 
   @UseGuards(AuthGuard)
   @Get('oauth/authorize')
-  async authorize(@Query() input: AuthorizationRequestDto) {
+  async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
     await this.authService.validateAuthorizationRequest(input);
 
-     return { message: 'Authorization request is valid' };
+     return { message: 'Authorization request is valid', userId: req.user?.id };
   }
 
   @Get('verifier')
