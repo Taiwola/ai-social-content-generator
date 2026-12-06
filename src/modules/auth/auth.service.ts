@@ -51,7 +51,7 @@ export class AuthService {
   async createAuthorizationCode(
     input: CreateAuthorizationCodeDto,
   ): Promise<{ code: string; expires_at: string }> {
-    this.validateAuthorizationRequest(input);
+    this.validateAuthorizationCodeRequest(input);
 
     const code = randomBytes(32).toString('base64url');
     const record: AuthorizationCode = {
@@ -115,7 +115,7 @@ export class AuthService {
     });
   }
 
-  private validateAuthorizationRequest(
+  private validateAuthorizationCodeRequest(
     input: CreateAuthorizationCodeDto,
   ): void {
     if (
