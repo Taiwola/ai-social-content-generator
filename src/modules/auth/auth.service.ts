@@ -223,22 +223,7 @@ export class AuthService {
   }
 
   async decideConsent(pendingAuthorizationId: string, userId: string, decision: 'approve' | 'deny') {
-    const pendingAuthorization = await this.pendingAuthorizationStorage.findByIdAndUserId(
-      pendingAuthorizationId,
-      userId,
-    );
-    if (!pendingAuthorization) {
-      throw new BadRequestException('Pending authorization not found');
-    }
-
-    const expiresAt = Date.parse(pendingAuthorization.expires_at);
-    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-      throw new BadRequestException('Pending authorization has expired');
-    }
-
-    if (decision === 'approve') {
-
-      // we want to update the pending authorization status to 'approved' and set the decided_at timestamp
+    const updatedRecord =
       await this.pendingAuthorizationStorage.updateByIdAndUserId(
         pendingAuthorizationId,
         userId,
@@ -256,28 +241,21 @@ export class AuthService {
 
           record.status = decision === 'approve' ? 'approved' : 'denied';
           record.decided_at = new Date().toISOString();
-
           return record;
         },
       );
-      // Here you would typically create an authorization code and return it
-      const { code, expires_at } = await this.createAuthorizationCode(pendingAuthorization);
 
-      return { code, expires_at };
-    } else {
-      // Update the pending authorization status to 'denied' and set the decided_at timestamp
-      await this.pendingAuthorizationStorage.updateByIdAndUserId(
-        pendingAuthorizationId,
-        userId,
-        (record) => {
-          record.status = 'denied';
-          record.decided_at = new Date().toISOString();
-          return record;
-        },
-      );
-      // If the user denies consent, you might want to handle it differently
+    if (!updatedRecord) {
+      throw new BadRequestException('Pending authorization not found');
+    }
+
+    if (decision === 'deny') {
       throw new BadRequestException('User denied consent');
     }
+
+    const { code, expires_at } =
+      await this.createAuthorizationCode(updatedRecord);
+    return { code, expires_at };
   }
 
   private hashAuthorizationCode(code: string): string {
