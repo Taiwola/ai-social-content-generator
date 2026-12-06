@@ -47,12 +47,16 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @Get('oauth/authorize')
   async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
-    const consentData = await this.authService.prepareConsentPageData(
-      input,
-      req.user!.id,
-    );
+    const userId = req.user!.id;
+    const [pendingAuthorizationId, consentData] = await Promise.all([
+      this.authService.createPendingAuthorization(input, userId),
+      this.authService.prepareConsentPageData(input, userId),
+    ]);
 
-    return consentData;
+    return {
+      consentData,
+      pendingAuthorizationId,
+    };
   }
 
   @Get('verifier')

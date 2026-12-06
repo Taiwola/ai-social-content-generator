@@ -11,9 +11,10 @@ import type { AuthorizationCodeStorage } from '../../services/jsonStorageService
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import type { PendingAuthorizationStorage } from '@/services/jsonStorageService/pending-authorization-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
-import { PendingAuthorization } from './entities/pending-authorization.entity';
+import type { PendingAuthorization } from './entities/pending-authorization.entity';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
+const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -198,7 +199,7 @@ export class AuthService {
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
       created_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + AUTHORIZATION_CODE_TTL_MS).toISOString(),
+      expires_at: new Date(Date.now() + PENDING_AUTHORIZATION_TTL_MS).toISOString(),
       id: pendingRecordId,
     }
 
