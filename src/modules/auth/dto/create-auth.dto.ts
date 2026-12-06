@@ -46,10 +46,10 @@ export class AuthorizationRequestDto {
     state!: string;
     @IsNotEmpty()
     @IsString()
+    @Matches(/^[A-Za-z0-9_-]{43}$/)
     code_challenge!: string;
     @IsNotEmpty()
     @IsString()
     @Equals('S256')
-    @Matches(/^[A-Za-z0-9_-]{43}$/)
     code_challenge_method!: string;
 }
