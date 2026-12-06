@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common';
-import { OauthClientService } from './oauth-client.service';
+import { OAuthClientService } from './oauth-client.service';
 
 @Controller('oauth-client')
-export class OauthClientController {
-  constructor(private readonly oauthClientService: OauthClientService) {}
+export class OAuthClientController {
+  constructor(private readonly oauthClientService: OAuthClientService) {}
 }

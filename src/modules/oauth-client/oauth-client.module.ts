@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { OauthClientService } from './oauth-client.service';
-import { OauthClientController } from './oauth-client.controller';
+import { OAuthClientService } from './oauth-client.service';
+import { OAuthClientController } from './oauth-client.controller';
 
 @Module({
-  controllers: [OauthClientController],
-  providers: [OauthClientService],
+  controllers: [OAuthClientController],
+  providers: [OAuthClientService],
 })
-export class OauthClientModule {}
+export class OAuthClientModule {}

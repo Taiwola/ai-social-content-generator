@@ -3,7 +3,7 @@ import { OAuthClient } from './entities/oauth-client.entity';
 import { OAuthClientQueryFilter } from './interface/query-filter';
 
 @Injectable()
-export class OauthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
+export class OAuthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
     create(data: unknown): Promise<OAuthClient> {
         throw new Error('Method not implemented.');
     }
