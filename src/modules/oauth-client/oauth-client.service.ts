@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { OAuthClient } from './entities/oauth-client.entity';
+import { OAuthClientQueryFilter } from './interface/query-filter';
 
 @Injectable()
-export class OauthClientService implements IService<OAuthClient> {
+export class OauthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
     create(data: unknown): Promise<OAuthClient> {
         throw new Error('Method not implemented.');
     }
 
-    find(filter: unknown): Promise<[OAuthClient[], number]> {
+    find(filter: OAuthClientQueryFilter): Promise<[OAuthClient[], number]> {
         throw new Error('Method not implemented.');
     }
 
@@ -15,11 +16,11 @@ export class OauthClientService implements IService<OAuthClient> {
         throw new Error('Method not implemented.');
     }
 
-    findOne(filter: unknown): Promise<OAuthClient | null> {
+    findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
         throw new Error('Method not implemented.');
     }
 
-    exists(filter: unknown): Promise<boolean> {
+    exists(filter: OAuthClientQueryFilter): Promise<boolean> {
         throw new Error('Method not implemented.');
     }
 
@@ -27,7 +28,7 @@ export class OauthClientService implements IService<OAuthClient> {
         throw new Error('Method not implemented.');
     }
 
-    remove(filter: unknown): Promise<number> {
+    remove(filter: OAuthClientQueryFilter): Promise<number> {
         throw new Error('Method not implemented.');
     }
 
