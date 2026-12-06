@@ -85,6 +85,8 @@ export class AuthService {
   async redeemAuthorizationCode(
     code: string,
     verifier: string,
+    clientId: string,
+    redirectUri: string,
   ): Promise<AuthorizationCode> {
     if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(code)) {
       throw new BadRequestException('Invalid authorization code');
