@@ -3,7 +3,6 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import {
   AuthorizationRequestDto,
   CreateAuthDto,
-  CreateAuthorizationCodeDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
@@ -12,6 +11,7 @@ import type { AuthorizationCodeStorage } from '../../services/jsonStorageService
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import type { PendingAuthorizationStorage } from '@/services/jsonStorageService/pending-authorization-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
+import { PendingAuthorization } from './entities/pending-authorization.entity';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 
@@ -181,6 +181,39 @@ export class AuthService {
       scopes,
       userId,
     };
+  }
+
+  async createPendingAuthorization(
+    input: AuthorizationRequestDto,
+    userId: string,
+  ): Promise<string>  {
+    const validateRequest = await this.validateAuthorizationRequest(input);
+    const pendingRecordId = randomUUID();
+    const pendingRecord: PendingAuthorization = {
+      client_id: input.client_id,
+      user_id: userId,
+      redirect_uri: input.redirect_uri,
+      scope: input.scope.trim().split(/\s+/),
+      state: input.state,
+      code_challenge: input.code_challenge,
+      code_challenge_method: 'S256',
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + AUTHORIZATION_CODE_TTL_MS).toISOString(),
+      id: pendingRecordId,
+    }
+
+    await this.pendingAuthorizationStorage.updateByIdAndUserId(pendingRecordId, userId, (record) => {
+      // if the record already exists. we should check the expiration and update it. but for now, we will just overwrite it.
+
+      if (record) {
+        if (Date.parse(record.expires_at) <= Date.now()) {
+          throw new BadRequestException('Pending authorization has expired');
+        }
+      }
+      return pendingRecord;
+    });
+
+    return pendingRecord.id;
   }
 
   private hashAuthorizationCode(code: string): string {
