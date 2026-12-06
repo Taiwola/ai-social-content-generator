@@ -6,6 +6,8 @@ import {
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
+import { ACCESS_TOKEN_STORAGE } from '../../services/jsonStorageService/access-token-storage.interface';
+import type { AccessTokenStorage } from '../../services/jsonStorageService/access-token-storage.interface';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import type { AuthorizationCodeStorage } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
@@ -21,10 +23,12 @@ export class AuthService {
   constructor(
     @Inject(AUTHORIZATION_CODE_STORAGE)
     private readonly authorizationCodeStorage: AuthorizationCodeStorage,
+    @Inject(ACCESS_TOKEN_STORAGE)
+    private readonly accessTokenStorage: AccessTokenStorage,
     private readonly oauthClientService: OAuthClientService,
     @Inject(PENDING_AUTHORIZATION_STORAGE)
-    private readonly pendingAuthorizationStorage: PendingAuthorizationStorage
-  ) { }
+    private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
+  ) {}
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';

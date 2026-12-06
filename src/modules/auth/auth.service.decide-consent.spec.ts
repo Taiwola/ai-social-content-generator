@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ACCESS_TOKEN_STORAGE } from '../../services/jsonStorageService/access-token-storage.interface';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
@@ -45,6 +46,10 @@ describe('AuthService decideConsent', () => {
           useValue: { updateAuthorizationCodes },
         },
         {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
           provide: PENDING_AUTHORIZATION_STORAGE,
           useValue: { updateByIdAndUserId: updatePendingAuthorization },
         },
@@ -87,7 +92,11 @@ describe('AuthService decideConsent', () => {
   it('updates once and handles denial without creating a code', async () => {
     await expect(
       service.decideConsent('pending-123', 'user-123', 'deny'),
-    ).rejects.toThrow('User denied consent');
+    ).resolves.toEqual({
+      decision: 'denied',
+      redirect_uri: 'https://client.example/callback',
+      state: 'request-state',
+    });
 
     expect(updatePendingAuthorization).toHaveBeenCalledTimes(1);
     expect(pendingRecord).toMatchObject({

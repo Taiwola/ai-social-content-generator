@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AuthService } from './auth.service';
 import { AuthorizationCode } from './entities/auth.entity';
+import { ACCESS_TOKEN_STORAGE } from '../../services/jsonStorageService/access-token-storage.interface';
 import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 
@@ -22,6 +23,10 @@ describe('AuthService', () => {
         {
           provide: AUTHORIZATION_CODE_STORAGE,
           useFactory: () => new JsonStorageService(storagePath),
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
         },
         AuthService,
       ],

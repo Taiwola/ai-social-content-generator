@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ACCESS_TOKEN_STORAGE } from '../../services/jsonStorageService/access-token-storage.interface';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
@@ -24,6 +25,10 @@ describe('AuthService consent lookup', () => {
         {
           provide: AUTHORIZATION_CODE_STORAGE,
           useValue: { updateAuthorizationCodes: jest.fn() },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
         },
         {
           provide: PENDING_AUTHORIZATION_STORAGE,
