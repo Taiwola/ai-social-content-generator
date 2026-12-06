@@ -222,6 +222,41 @@ export class AuthService {
     return pendingRecord.id;
   }
 
+  async decideConsent(pendingAuthorizationId: string, userId: string, decision: 'approve' | 'deny') {
+    const pendingAuthorization = await this.pendingAuthorizationStorage.findByIdAndUserId(
+      pendingAuthorizationId,
+      userId,
+    );
+    if (!pendingAuthorization) {
+      throw new BadRequestException('Pending authorization not found');
+    }
+
+    const expiresAt = Date.parse(pendingAuthorization.expires_at);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      throw new BadRequestException('Pending authorization has expired');
+    }
+
+    if (decision === 'approve') {
+      // Here you would typically create an authorization code and return it
+      const { code, expires_at } = await this.createAuthorizationCode(
+        {
+          response_type: 'code',
+          client_id: pendingAuthorization.client_id,
+          redirect_uri: pendingAuthorization.redirect_uri,
+          scope: pendingAuthorization.scope.join(' '),
+          state: pendingAuthorization.state,
+          code_challenge: pendingAuthorization.code_challenge,
+          code_challenge_method: pendingAuthorization.code_challenge_method,
+        },
+        userId,
+      );
+      return { code, expires_at };
+    } else {
+      // If the user denies consent, you might want to handle it differently
+      throw new BadRequestException('User denied consent');
+    }
+  }
+
   private hashAuthorizationCode(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }

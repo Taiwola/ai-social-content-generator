@@ -50,18 +50,12 @@ export class AuthController {
     const userId = req.user!.id;
     const pendingAuthorizationId =
       await this.authService.createPendingAuthorization(input, userId);
-    const {
-      pendingAuthorizationId: storedPendingAuthorizationId,
-      ...consentData
-    } = await this.authService.getPendingAuthorizationForConsent(
+    const consentData = await this.authService.getPendingAuthorizationForConsent(
       pendingAuthorizationId,
       userId,
     );
 
-    return {
-      consentData,
-      pendingAuthorizationId: storedPendingAuthorizationId,
-    };
+    return consentData
   }
 
   @Get('verifier')
