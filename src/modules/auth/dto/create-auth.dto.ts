@@ -55,11 +55,7 @@ export class AuthorizationRequestDto {
 }
 
 
-export class CreateConsentDecisionDto {
-    @IsNotEmpty()
-    @IsString()
-    client_id!: string;
-
+export class ConsentDecisionDto {
     @IsNotEmpty()
     @IsString()
      @IsIn(['approve', 'deny'])
