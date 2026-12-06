@@ -18,6 +18,7 @@ import {
   ConsentDecisionDto,
   CreateAuthDto,
   RedeemAuthorizationCodeDto,
+  TokenRequestDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthGuard } from './guard/auth.guard';
@@ -33,13 +34,17 @@ export class AuthController {
     return this.authService.create(createAuthDto);
   }
 
-  @Post('verify-challenge')
-  async verifyChallenge(@Body() redeemDto: RedeemAuthorizationCodeDto) {
-    await this.authService.redeemAuthorizationCode(
-      redeemDto.code,
-      redeemDto.code_verifier,
+  @Post('oauth/token')
+  async tokenExchange(@Body() tokenDto: TokenRequestDto) {
+     await this.authService.redeemAuthorizationCode(
+      tokenDto.code,
+      tokenDto.code_verifier,
+      tokenDto.client_id,
+      tokenDto.redirect_uri,
     );
-    return { verified: true };
+    return {
+      access_token: 'mock_access_token',
+    }
   }
 
   @UseGuards(AuthGuard)
