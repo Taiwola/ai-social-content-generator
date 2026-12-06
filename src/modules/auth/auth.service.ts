@@ -55,19 +55,18 @@ export class AuthService {
   }
 
   async createAuthorizationCode(
-    input: AuthorizationRequestDto,
-    userId: string
+    pendingAuthorization: PendingAuthorization,
   ): Promise<{ code: string; expires_at: string }> {
-    await this.validateAuthorizationRequest(input);
+
 
     const code = randomBytes(32).toString('base64url');
     const record: AuthorizationCode = {
       id: randomUUID(),
       code_hash: this.hashAuthorizationCode(code),
-      client_id: input.client_id,
+      client_id: pendingAuthorization.client_id,
       // the user id come from the request body, but in a real application, it should be derived from the authenticated user context
-      user_id: userId,
-      code_challenge: input.code_challenge,
+      user_id: pendingAuthorization.user_id,
+      code_challenge: pendingAuthorization.code_challenge,
       code_challenge_method: 'S256',
       expires_at: new Date(
         Date.now() + AUTHORIZATION_CODE_TTL_MS,
@@ -201,7 +200,7 @@ export class AuthService {
   async createPendingAuthorization(
     input: AuthorizationRequestDto,
     userId: string,
-  ): Promise<string>  {
+  ): Promise<string> {
     await this.validateAuthorizationRequest(input);
     const pendingRecordId = randomUUID();
     const pendingRecord: PendingAuthorization = {
@@ -238,18 +237,7 @@ export class AuthService {
 
     if (decision === 'approve') {
       // Here you would typically create an authorization code and return it
-      const { code, expires_at } = await this.createAuthorizationCode(
-        {
-          response_type: 'code',
-          client_id: pendingAuthorization.client_id,
-          redirect_uri: pendingAuthorization.redirect_uri,
-          scope: pendingAuthorization.scope.join(' '),
-          state: pendingAuthorization.state,
-          code_challenge: pendingAuthorization.code_challenge,
-          code_challenge_method: pendingAuthorization.code_challenge_method,
-        },
-        userId,
-      );
+      const { code, expires_at } = await this.createAuthorizationCode(pendingAuthorization);
       return { code, expires_at };
     } else {
       // If the user denies consent, you might want to handle it differently
