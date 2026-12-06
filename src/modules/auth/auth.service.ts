@@ -265,7 +265,7 @@ export class AuthService {
 
     const { code, expires_at } =
       await this.createAuthorizationCode(updatedRecord);
-    return { code, expires_at, redirect_uri: updatedRecord.redirect_uri, state: updatedRecord.state };
+    return { decision: 'approved', code, expires_at, redirect_uri: updatedRecord.redirect_uri, state: updatedRecord.state };
   }
 
   private hashAuthorizationCode(code: string): string {
