@@ -38,6 +38,19 @@ describe('JsonAccessTokenStorageService', () => {
     ).resolves.toBeNull();
   });
 
+  it('finds tokens by hash without rewriting the storage file', async () => {
+    const contents = JSON.stringify([accessToken]);
+    await writeFile(filePath, contents, 'utf8');
+
+    await expect(
+      storage.findAccessTokenByHash(accessToken.token_hash),
+    ).resolves.toEqual(accessToken);
+    await expect(
+      storage.findAccessTokenByHash('missing-hash'),
+    ).resolves.toBeNull();
+    await expect(readFile(filePath, 'utf8')).resolves.toBe(contents);
+  });
+
   it('rejects invalid token dates and revoked_at values', async () => {
     const invalidTokens: Partial<AccessToken>[] = [
       { issued_at: 'not-a-date' },

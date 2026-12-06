@@ -10,6 +10,13 @@ export class JsonAccessTokenStorageService implements AccessTokenStorage {
 
   constructor(private readonly filePath: string) {}
 
+  async findAccessTokenByHash(tokenHash: string): Promise<AccessToken | null> {
+    return this.withStorageLock(async () => {
+      const records = await this.readAccessTokens();
+      return records.find((record) => record.token_hash === tokenHash) ?? null;
+    });
+  }
+
   async updateAccessTokens<Result>(
     update: (records: AccessToken[]) => Result | Promise<Result>,
   ): Promise<Result> {

@@ -339,13 +339,17 @@ export class AuthService {
 
   async validateAccessToken(accessToken: string): Promise<{ client_id: string; user_id: string; scope: string[] }> {
     const hashValue = this.hashValue(accessToken);
-    const token = await this.accessTokenStorage.updateAccessTokens((records) => {
-      const token = records.find((item) => item.token_hash === hashValue);
-      if (!token || token.revoked_at !== null || Date.parse(token.expires_at) <= Date.now()) {
-        throw new BadRequestException('Access token is invalid, expired, or revoked');
-      }
-      return token;
-    })
+    const token = await this.accessTokenStorage.findAccessTokenByHash(hashValue);
+    if (
+      !token ||
+      token.revoked_at !== null ||
+      !Number.isFinite(Date.parse(token.expires_at)) ||
+      Date.parse(token.expires_at) <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'Access token is invalid, expired, or revoked',
+      );
+    }
 
     return {
       client_id: token.client_id,
