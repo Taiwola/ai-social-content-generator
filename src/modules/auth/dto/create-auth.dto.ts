@@ -1,4 +1,4 @@
-import { Equals, IsNotEmpty, IsString, Matches } from 'class-validator';
+import { Equals, IsIn, IsNotEmpty, IsString, Matches } from 'class-validator';
 
 export class CreateAuthDto { }
 
@@ -52,4 +52,16 @@ export class AuthorizationRequestDto {
     @IsString()
     @Equals('S256')
     code_challenge_method!: string;
+}
+
+
+export class CreateConsentDecisionDto {
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+
+    @IsNotEmpty()
+    @IsString()
+     @IsIn(['approve', 'deny'])
+    decision!: 'approve' | 'deny';
 }
