@@ -5,5 +5,6 @@ import { OAuthClientController } from './oauth-client.controller';
 @Module({
   controllers: [OAuthClientController],
   providers: [OAuthClientService],
+  exports: [OAuthClientService],
 })
 export class OAuthClientModule {}
