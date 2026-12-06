@@ -47,9 +47,12 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @Get('oauth/authorize')
   async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
-    await this.authService.validateAuthorizationRequest(input);
+    const consentData = await this.authService.prepareConsentPageData(
+      input,
+      req.user!.id,
+    );
 
-    return { message: 'Authorization request is valid', userId: req.user!.id };
+    return consentData;
   }
 
   @Get('verifier')

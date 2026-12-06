@@ -165,7 +165,6 @@ export class AuthService {
     scopes: string[];
     userId: string;
   }> {
-    await this.validateAuthorizationRequest(input);
     const client = await this.oauthClientService.findOne({ client_id: input.client_id });
     if (!client) {
       throw new BadRequestException('Invalid client_id');
