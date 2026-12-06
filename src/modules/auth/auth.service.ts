@@ -10,7 +10,8 @@ import { AuthorizationCode } from './entities/auth.entity';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import type { AuthorizationCodeStorage } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
-import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
+import type { PendingAuthorizationStorage } from '@/services/jsonStorageService/pending-authorization-storage.interface';
+import { PENDING_AUTHORIZATION_STORAGE_PATH } from '@/services/jsonStorageService/jsonStorage.module';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 
@@ -20,8 +21,8 @@ export class AuthService {
     @Inject(AUTHORIZATION_CODE_STORAGE)
     private readonly authorizationCodeStorage: AuthorizationCodeStorage,
     private readonly oauthClientService: OAuthClientService,
-    @Inject(PENDING_AUTHORIZATION_STORAGE)
-    private readonly pendingAuthorizationStorage
+    @Inject(PENDING_AUTHORIZATION_STORAGE_PATH)
+    private readonly pendingAuthorizationStorage: PendingAuthorizationStorage
   ) { }
 
   create(createAuthDto: CreateAuthDto) {
