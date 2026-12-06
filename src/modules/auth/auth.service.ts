@@ -286,6 +286,28 @@ export class AuthService {
     return { decision: 'approved', code, expires_at, redirect_uri: updatedRecord.redirect_uri, state: updatedRecord.state };
   }
 
+  async createAccessToken(
+    authorizationCode: AuthorizationCode,
+  ): Promise<{ access_token: string; expires_at: string }> {
+    const accessToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
+
+    await this.accessTokenStorage.updateAccessTokens((records) => {
+      records.push({
+        id: randomUUID(),
+        token_hash: this.hashAuthorizationCode(accessToken),
+        client_id: authorizationCode.client_id,
+        user_id: authorizationCode.user_id,
+        scope: [...authorizationCode.scope],
+        issued_at: new Date().toISOString(),
+        expires_at: expiresAt,
+        revoked_at: null,
+      });
+    });
+
+    return { access_token: accessToken, expires_at: expiresAt };
+  }
+
   private hashAuthorizationCode(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
