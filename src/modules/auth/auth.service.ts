@@ -156,6 +156,30 @@ export class AuthService {
     }
   }
 
+
+  async prepareConsentPageData(
+    input: AuthorizationRequestDto,
+    userId: string,
+  ): Promise<{
+    clientName: string;
+    scopes: string[];
+    userId: string;
+  }> {
+    await this.validateAuthorizationRequest(input);
+    const client = await this.oauthClientService.findOne({ client_id: input.client_id });
+    if (!client) {
+      throw new BadRequestException('Invalid client_id');
+    }
+
+    const scopes = input.scope.trim().split(/\s+/);
+
+    return {
+      clientName: client.client_name,
+      scopes,
+      userId,
+    };
+  }
+
   private hashAuthorizationCode(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
