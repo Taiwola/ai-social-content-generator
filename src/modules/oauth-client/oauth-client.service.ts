@@ -46,8 +46,12 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
         throw new Error('Method not implemented.');
     }
 
-    validateRedirectUri(url: string): Promise<boolean> {
-        throw new Error('Method not implemented.');
+    async validateRedirectUri(clientId: string, redirectUri: string): Promise<boolean> {
+        const client = await this.findOne({ client_id: clientId });
+        if (!client) {
+            return Promise.resolve(false);
+        }
+        return Promise.resolve(client.redirect_uris.includes(redirectUri));
     }
 
     validateScopes(scopes: string): Promise<boolean> {
