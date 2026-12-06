@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
   Req,
+  Res,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
@@ -21,6 +22,7 @@ import {
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthGuard } from './guard/auth.guard';
 import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
+import type { Response } from 'express';
 
 @Controller('auth')
 export class AuthController {
@@ -46,16 +48,29 @@ export class AuthController {
     @Param('id', ParseUUIDPipe) pendingAuthorizationId: string,
     @Body() body: ConsentDecisionDto,
     @Req() req: RequestWithMockUser,
+    @Res() res: Response,
   ) {
     const userId = req.user!.id;
-    const { code, expires_at, redirect_uri, state } = await this.authService.decideConsent(
+
+    const result = await this.authService.decideConsent(
       pendingAuthorizationId,
       userId,
       body.decision,
     );
-    return {
-      code, expires_at, redirect_uri, state
-    };
+
+    const redirectUrl = new URL(result.redirect_uri);
+
+    if (result.decision === 'approved') {
+      redirectUrl.searchParams.set('code', result.code!);
+    } else {
+      redirectUrl.searchParams.set('error', 'access_denied');
+    }
+
+    if (result.state) {
+      redirectUrl.searchParams.set('state', result.state);
+    }
+
+    return res.redirect(302, redirectUrl.toString());
   }
 
 
