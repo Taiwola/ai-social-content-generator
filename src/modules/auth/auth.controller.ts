@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
+  AuthorizationRequestDto,
   CreateAuthDto,
   CreateAuthorizationCodeDto,
   RedeemAuthorizationCodeDto,
@@ -26,7 +27,7 @@ export class AuthController {
   }
 
   @Post('challenge')
-  createAuthorizationCode(@Body() createDto: CreateAuthorizationCodeDto) {
+  createAuthorizationCode(@Body() createDto: AuthorizationRequestDto) {
     return this.authService.createAuthorizationCode(createDto);
   }
 

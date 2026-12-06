@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import {
+  AuthorizationRequestDto,
   CreateAuthDto,
   CreateAuthorizationCodeDto,
 } from './dto/create-auth.dto';
@@ -49,7 +50,7 @@ export class AuthService {
   }
 
   async createAuthorizationCode(
-    input: CreateAuthorizationCodeDto,
+    input: AuthorizationRequestDto,
   ): Promise<{ code: string; expires_at: string }> {
     this.validateAuthorizationCodeRequest(input);
 
@@ -59,7 +60,7 @@ export class AuthService {
       code_hash: this.hashAuthorizationCode(code),
       client_id: input.client_id,
       // the user id come from the request body, but in a real application, it should be derived from the authenticated user context
-      user_id: input.user_id,
+      user_id: "user-id-placeholder",
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
       expires_at: new Date(
@@ -115,20 +116,30 @@ export class AuthService {
     });
   }
 
-  private validateAuthorizationCodeRequest(
-    input: CreateAuthorizationCodeDto,
-  ): void {
-    if (
-      !input ||
-      typeof input !== 'object' ||
-      typeof input.client_id !== 'string' ||
-      input.client_id.trim().length === 0 ||
-      typeof input.user_id !== 'string' ||
-      input.user_id.trim().length === 0
-    ) {
-      throw new BadRequestException('client_id and user_id are required');
+  private async validateAuthorizationCodeRequest(
+    input: AuthorizationRequestDto,
+  ): Promise<void> {
+    const clientExists = await this.oauthClientService.exists({ client_id: input.client_id });
+    if (!clientExists) {
+      throw new BadRequestException('Invalid client_id');
     }
-
+    
+    const redirectUriValid = await this.oauthClientService.validateRedirectUri(
+      input.client_id,
+      input.redirect_uri,
+    );
+    if (!redirectUriValid) {
+      throw new BadRequestException('Invalid redirect_uri');
+    }
+    
+    const scopes = input.scope.split(' ');
+    const scopesValid = await this.oauthClientService.validateScopes(
+      input.client_id,
+      scopes,
+    );
+    if (!scopesValid) {
+      throw new BadRequestException('Invalid scope');
+    }
     if (input.code_challenge_method !== 'S256') {
       throw new BadRequestException('Invalid code challenge method');
     }
