@@ -91,6 +91,7 @@ export class AuthService {
     verifier: string,
     clientId: string,
     redirectUri: string,
+    grantType: string,
   ): Promise<AuthorizationCode> {
     if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(code)) {
       throw new BadRequestException('Invalid authorization code');
@@ -105,7 +106,7 @@ export class AuthService {
       throw new BadRequestException('Invalid code verifier');
     }
 
-
+    await this.validateTokenExchangeClient(clientId, grantType);
 
     return this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
       const codeHash = this.hashValue(code);
@@ -141,9 +142,14 @@ export class AuthService {
   async validateAuthorizationRequest(
     input: AuthorizationRequestDto,
   ): Promise<void> {
-    const clientExists = await this.oauthClientService.exists({ client_id: input.client_id });
-    if (!clientExists) {
+    const client = await this.oauthClientService.findOne({
+      client_id: input.client_id,
+    });
+    if (!client || !client.is_active) {
       throw new BadRequestException('Invalid client_id');
+    }
+    if (client.client_type !== 'public') {
+      throw new BadRequestException('Only public clients are supported');
     }
 
     const redirectUriValid = await this.oauthClientService.validateRedirectUri(
@@ -310,5 +316,24 @@ export class AuthService {
 
   private hashValue(code: string): string {
     return createHash('sha256').update(code).digest('hex');
+  }
+
+  private async validateTokenExchangeClient(
+    clientId: string,
+    grantType: string,
+  ): Promise<void> {
+    if (grantType !== 'authorization_code') {
+      throw new BadRequestException('Unsupported grant_type');
+    }
+
+    const client = await this.oauthClientService.findOne({
+      client_id: clientId,
+    });
+    if (!client || !client.is_active) {
+      throw new BadRequestException('Invalid or inactive client');
+    }
+    if (client.client_type !== 'public') {
+      throw new BadRequestException('Confidential clients are not supported');
+    }
   }
 }

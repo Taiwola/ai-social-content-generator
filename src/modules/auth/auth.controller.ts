@@ -41,6 +41,7 @@ export class AuthController {
       tokenDto.code_verifier,
       tokenDto.client_id,
       tokenDto.redirect_uri,
+      tokenDto.grant_type,
     );
 
     const accessToken = await this.authService.createAccessToken(
