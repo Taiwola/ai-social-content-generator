@@ -1,17 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { OauthClientController } from './oauth-client.controller';
-import { OauthClientService } from './oauth-client.service';
+import { OAuthClientController } from './oauth-client.controller';
+import { OAuthClientService } from './oauth-client.service';
 
-describe('OauthClientController', () => {
-  let controller: OauthClientController;
+describe('OAuthClientController', () => {
+  let controller: OAuthClientController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [OauthClientController],
-      providers: [OauthClientService],
+      controllers: [OAuthClientController],
+      providers: [OAuthClientService],
     }).compile();
 
-    controller = module.get<OauthClientController>(OauthClientController);
+    controller = module.get<OAuthClientController>(OAuthClientController);
   });
 
   it('should be defined', () => {

@@ -1,13 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { OAuthClient } from './entities/oauth-client.entity';
 import { OAuthClientQueryFilter } from './interface/query-filter';
+import { randomBytes } from 'node:crypto';
+import { CreateOAuthClientDto } from './dto/create-oauth-client.dto';
 
 @Injectable()
 export class OAuthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
     private readonly oauthClients: OAuthClient[] = [];
 
-    create(data: unknown): Promise<OAuthClient> {
-        throw new Error('Method not implemented.');
+    async create(data: CreateOAuthClientDto): Promise<OAuthClient> {
+        const client: OAuthClient = {
+            client_id: randomBytes(16).toString('hex'),
+            client_name: data.client_name.trim(),
+            client_type: data.client_type,
+            redirect_uris: data.redirect_uris.map((uri) => uri.trim()),
+            allowed_scopes: data.allowed_scopes.map((scope) => scope.trim()),
+            is_active: true,
+        };
+
+        this.oauthClients.push(client);
+        return client;
     }
 
     find(filter: OAuthClientQueryFilter): Promise<[OAuthClient[], number]> {
@@ -16,10 +28,6 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
 
     findById(id: string): Promise<OAuthClient | null> {
         throw new Error('Method not implemented.');
-    }
-
-    async findByClientId(clientId: string): Promise<OAuthClient | null> {
-        return this.oauthClients.find((client) => client.client_id === clientId) ?? null;
     }
 
     async findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
@@ -57,4 +65,5 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
             (filter.is_active === undefined || client.is_active === filter.is_active)
         );
     }
+
 }
