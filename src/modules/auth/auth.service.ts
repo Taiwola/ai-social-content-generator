@@ -239,8 +239,29 @@ export class AuthService {
     if (decision === 'approve') {
       // Here you would typically create an authorization code and return it
       const { code, expires_at } = await this.createAuthorizationCode(pendingAuthorization);
+
+      // we want to update the pending authorization status to 'approved' and set the decided_at timestamp
+      await this.pendingAuthorizationStorage.updateByIdAndUserId(
+        pendingAuthorizationId,
+        userId,
+        (record) => {
+          record.status = 'approved';
+          record.decided_at = new Date().toISOString();
+          return record;
+        },
+      );
       return { code, expires_at };
     } else {
+      // Update the pending authorization status to 'denied' and set the decided_at timestamp
+      await this.pendingAuthorizationStorage.updateByIdAndUserId(
+        pendingAuthorizationId,
+        userId,
+        (record) => {
+          record.status = 'denied';
+          record.decided_at = new Date().toISOString();
+          return record;
+        },
+      );
       // If the user denies consent, you might want to handle it differently
       throw new BadRequestException('User denied consent');
     }

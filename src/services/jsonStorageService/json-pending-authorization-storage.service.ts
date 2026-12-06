@@ -6,11 +6,10 @@ import type { PendingAuthorizationStorage } from './pending-authorization-storag
 
 @Injectable()
 export class JsonPendingAuthorizationStorageService
-  implements PendingAuthorizationStorage
-{
+  implements PendingAuthorizationStorage {
   private storageQueue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly filePath: string) {}
+  constructor(private readonly filePath: string) { }
 
   async create(record: PendingAuthorization): Promise<void> {
     await this.withStorageLock(async () => {
@@ -117,7 +116,13 @@ export class JsonPendingAuthorizationStorageService
       typeof record.created_at === 'string' &&
       Number.isFinite(Date.parse(record.created_at)) &&
       typeof record.expires_at === 'string' &&
-      Number.isFinite(Date.parse(record.expires_at))
+      Number.isFinite(Date.parse(record.expires_at)) &&
+      (record.status === 'pending' ||
+        record.status === 'approved' ||
+        record.status === 'denied') &&
+      (record.decided_at === null ||
+        (typeof record.decided_at === 'string' &&
+          Number.isFinite(Date.parse(record.decided_at))))
     );
   }
 
