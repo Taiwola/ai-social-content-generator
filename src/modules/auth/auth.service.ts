@@ -116,7 +116,7 @@ export class AuthService {
     });
   }
 
-  private async validateAuthorizationCodeRequest(
+  async validateAuthorizationCodeRequest(
     input: AuthorizationRequestDto,
   ): Promise<void> {
     const clientExists = await this.oauthClientService.exists({ client_id: input.client_id });
@@ -132,7 +132,7 @@ export class AuthService {
       throw new BadRequestException('Invalid redirect_uri');
     }
     
-    const scopes = input.scope.split(' ');
+    const scopes = input.scope.trim().split(/\s+/);
     const scopesValid = await this.oauthClientService.validateScopes(
       input.client_id,
       scopes,
