@@ -51,7 +51,7 @@ export class AuthController {
     return {
       access_token: accessToken.access_token,
       token_type: 'Bearer',
-      expires_at: accessToken.expires_at,
+      expires_in: 3600,
     };
   }
 
