@@ -12,6 +12,19 @@ export class JsonPendingAuthorizationStorageService
 
   constructor(private readonly filePath: string) {}
 
+  async create(record: PendingAuthorization): Promise<void> {
+    await this.withStorageLock(async () => {
+      const records = await this.readPendingAuthorizations();
+
+      if (records.some((item) => item.id === record.id)) {
+        throw new Error(`Pending authorization "${record.id}" already exists`);
+      }
+
+      records.push(record);
+      await this.writePendingAuthorizations(records);
+    });
+  }
+
   async findByIdAndUserId(
     id: string,
     userId: string,

@@ -187,7 +187,7 @@ export class AuthService {
     input: AuthorizationRequestDto,
     userId: string,
   ): Promise<string>  {
-    const validateRequest = await this.validateAuthorizationRequest(input);
+    await this.validateAuthorizationRequest(input);
     const pendingRecordId = randomUUID();
     const pendingRecord: PendingAuthorization = {
       client_id: input.client_id,
@@ -202,16 +202,7 @@ export class AuthService {
       id: pendingRecordId,
     }
 
-    await this.pendingAuthorizationStorage.updateByIdAndUserId(pendingRecordId, userId, (record) => {
-      // if the record already exists. we should check the expiration and update it. but for now, we will just overwrite it.
-
-      if (record) {
-        if (Date.parse(record.expires_at) <= Date.now()) {
-          throw new BadRequestException('Pending authorization has expired');
-        }
-      }
-      return pendingRecord;
-    });
+    await this.pendingAuthorizationStorage.create(pendingRecord);
 
     return pendingRecord.id;
   }

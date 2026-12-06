@@ -63,4 +63,23 @@ describe('JsonPendingAuthorizationStorageService', () => {
     ) as PendingAuthorization[];
     expect(storedRecords[0].state).toBe('approved');
   });
+
+  it('creates and persists a new pending authorization', async () => {
+    const newRecord = {
+      ...pendingAuthorization,
+      id: 'pending-new',
+    };
+
+    await storage.create(newRecord);
+
+    await expect(
+      storage.findByIdAndUserId(newRecord.id, newRecord.user_id),
+    ).resolves.toEqual(newRecord);
+  });
+
+  it('rejects duplicate pending authorization IDs', async () => {
+    await expect(storage.create(pendingAuthorization)).rejects.toThrow(
+      'already exists',
+    );
+  });
 });

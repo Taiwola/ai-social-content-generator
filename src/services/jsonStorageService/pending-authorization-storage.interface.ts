@@ -1,6 +1,8 @@
 import type { PendingAuthorization } from '../../modules/auth/entities/pending-authorization.entity';
 
 export interface PendingAuthorizationStorage {
+  create(record: PendingAuthorization): Promise<void>;
+
   findByIdAndUserId(
     id: string,
     userId: string,
