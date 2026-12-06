@@ -1,13 +1,14 @@
 declare global {
-    interface IService<T> {
-        create(data: unknown, manager?: EntityManager): Promise<T>
-        find(data: unknown): Promise<[T[], number]>
-        findById(id: string): Promise<T>
-        findOne(filter: FindOptionsWhere<T>): Promise<T>
-        exists(filter: FindOptionsWhere<T>): Promise<boolean>
-        update(entity: T, data: unknown, manager?: EntityManager): Promise<T>
-        remove(filter: FindOptionsWhere<T>): Promise<number>
+ interface IService<T, TFilter = unknown> {
+        create(data: unknown): Promise<T>;
+        find(filter: TFilter): Promise<[T[], number]>;
+        findById(id: string): Promise<T | null>;
+        findOne(filter: TFilter): Promise<T | null>;
+        exists(filter: TFilter): Promise<boolean>;
+        update(id: string, data: unknown): Promise<T | null>;
+        remove(filter: TFilter): Promise<number>;
     }
 }
 
 
+export {};
