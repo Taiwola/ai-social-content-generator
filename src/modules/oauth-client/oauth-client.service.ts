@@ -4,6 +4,8 @@ import { OAuthClientQueryFilter } from './interface/query-filter';
 
 @Injectable()
 export class OAuthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
+    private readonly oauthClients: OAuthClient[] = [];
+
     create(data: unknown): Promise<OAuthClient> {
         throw new Error('Method not implemented.');
     }
@@ -16,8 +18,17 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
         throw new Error('Method not implemented.');
     }
 
-    findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
-        throw new Error('Method not implemented.');
+    async findByClientId(clientId: string): Promise<OAuthClient | null> {
+        return this.oauthClients.find((client) => client.client_id === clientId) ?? null;
+    }
+
+    async findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
+        return this.oauthClients.find((client) =>
+            (filter.client_id === undefined || client.client_id === filter.client_id) &&
+            (filter.client_name === undefined || client.client_name === filter.client_name) &&
+            (filter.client_type === undefined || client.client_type === filter.client_type) &&
+            (filter.is_active === undefined || client.is_active === filter.is_active),
+        ) ?? null;
     }
 
     exists(filter: OAuthClientQueryFilter): Promise<boolean> {
