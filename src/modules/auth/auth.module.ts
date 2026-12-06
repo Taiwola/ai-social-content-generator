@@ -8,11 +8,12 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { OAuthClientModule } from '../oauth-client/oauth-client.module';
 import { MockAuthMiddleware } from './middleware/mock-auth.middleware';
+import { AccessTokenGuard } from './guard/access-token.guard';
 
 @Module({
   imports: [OAuthClientModule],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, AccessTokenGuard],
 })
 export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
