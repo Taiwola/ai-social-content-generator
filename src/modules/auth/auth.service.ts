@@ -237,19 +237,32 @@ export class AuthService {
     }
 
     if (decision === 'approve') {
-      // Here you would typically create an authorization code and return it
-      const { code, expires_at } = await this.createAuthorizationCode(pendingAuthorization);
 
       // we want to update the pending authorization status to 'approved' and set the decided_at timestamp
       await this.pendingAuthorizationStorage.updateByIdAndUserId(
         pendingAuthorizationId,
         userId,
         (record) => {
-          record.status = 'approved';
+          if (record.status !== 'pending') {
+            throw new BadRequestException(
+              'Authorization request has already been decided',
+            );
+          }
+
+          const expiresAt = Date.parse(record.expires_at);
+          if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+            throw new BadRequestException('Pending authorization has expired');
+          }
+
+          record.status = decision === 'approve' ? 'approved' : 'denied';
           record.decided_at = new Date().toISOString();
+
           return record;
         },
       );
+      // Here you would typically create an authorization code and return it
+      const { code, expires_at } = await this.createAuthorizationCode(pendingAuthorization);
+
       return { code, expires_at };
     } else {
       // Update the pending authorization status to 'denied' and set the decided_at timestamp
