@@ -25,3 +25,28 @@ export class RedeemAuthorizationCodeDto {
     @IsString()
     code_verifier!: string;
 }
+
+
+export class AuthorizationRequestDto {
+    @IsNotEmpty()
+    @IsString()
+    response_type!: string;
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+    @IsNotEmpty()
+    @IsString()
+    redirect_uri!: string;
+    @IsNotEmpty()
+    @IsString()
+    scope!: string;
+    @IsNotEmpty()
+    @IsString()
+    state!: string;
+    @IsNotEmpty()
+    @IsString()
+    code_challenge!: string;
+    @IsNotEmpty()
+    @IsString()
+    code_challenge_method!: string;
+}
