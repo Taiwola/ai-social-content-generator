@@ -8,6 +8,7 @@ import {
   Delete,
   ParseUUIDPipe,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
@@ -17,6 +18,7 @@ import {
   RedeemAuthorizationCodeDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
+import { AuthGuard } from './guard/auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -46,6 +48,7 @@ export class AuthController {
     return this.authService.findAll();
   }
 
+  @UseGuards(AuthGuard)
   @Get('oauth/authorize')
   async authorize(@Query() input: AuthorizationRequestDto) {
     await this.authService.validateAuthorizationRequest(input);
