@@ -1,0 +1,82 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AccessToken } from '../../modules/auth/entities/token.entity';
+import { JsonAccessTokenStorageService } from './json-access-token-storage.service';
+
+describe('JsonAccessTokenStorageService', () => {
+  let storage: JsonAccessTokenStorageService;
+  let directory: string;
+  let filePath: string;
+
+  const accessToken: AccessToken = {
+    id: 'token-123',
+    token_hash: 'token-hash',
+    client_id: 'client-123',
+    user_id: 'user-123',
+    scope: ['read'],
+    issued_at: '2026-12-06T12:00:00.000Z',
+    expires_at: '2026-12-06T13:00:00.000Z',
+    revoked_at: null,
+  };
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'access-token-storage-'));
+    filePath = join(directory, 'access-tokens.json');
+    storage = new JsonAccessTokenStorageService(filePath);
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('accepts valid tokens with a null revoked_at', async () => {
+    await writeFile(filePath, JSON.stringify([accessToken]), 'utf8');
+
+    await expect(
+      storage.updateAccessTokens((records) => records[0].revoked_at),
+    ).resolves.toBeNull();
+  });
+
+  it('rejects invalid token dates and revoked_at values', async () => {
+    const invalidTokens: Partial<AccessToken>[] = [
+      { issued_at: 'not-a-date' },
+      { expires_at: 'not-a-date' },
+      { revoked_at: 'not-a-date' },
+    ];
+
+    for (const invalidToken of invalidTokens) {
+      await writeFile(
+        filePath,
+        JSON.stringify([{ ...accessToken, ...invalidToken }]),
+        'utf8',
+      );
+
+      await expect(
+        storage.updateAccessTokens((records) => records),
+      ).rejects.toThrow('has an invalid format');
+    }
+  });
+
+  it('serializes concurrent updates so neither update is lost', async () => {
+    const secondToken = { ...accessToken, id: 'token-456' };
+
+    await Promise.all([
+      storage.updateAccessTokens(async (records) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        records.push(accessToken);
+      }),
+      storage.updateAccessTokens((records) => {
+        records.push(secondToken);
+      }),
+    ]);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as AccessToken[];
+    expect(storedTokens.map((token) => token.id)).toEqual([
+      'token-123',
+      'token-456',
+    ]);
+  });
+});
