@@ -54,7 +54,7 @@ export class AuthController {
   async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
     await this.authService.createAuthorizationCode(input, req.user!.id);
 
-     return { message: 'Authorization request is valid', userId: req.user?.id };
+     return { message: 'Authorization request is valid', userId: req.user!.id };
   }
 
   @Get('verifier')
