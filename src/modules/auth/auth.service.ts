@@ -8,6 +8,7 @@ import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import type { AuthorizationCodeStorage } from '../../services/jsonStorageService/authorization-code-storage.interface';
+import { OAuthClientService } from '../oauth-client/oauth-client.service';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 
@@ -16,6 +17,7 @@ export class AuthService {
   constructor(
     @Inject(AUTHORIZATION_CODE_STORAGE)
     private readonly authorizationCodeStorage: AuthorizationCodeStorage,
+    private readonly oauthClientService: OAuthClientService,
   ) {}
 
   create(createAuthDto: CreateAuthDto) {
