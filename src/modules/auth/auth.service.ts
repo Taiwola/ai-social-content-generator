@@ -66,7 +66,7 @@ export class AuthService {
     const code = randomBytes(32).toString('base64url');
     const record: AuthorizationCode = {
       id: randomUUID(),
-      code_hash: this.hashAuthorizationCode(code),
+      code_hash: this.hashValue(code),
       client_id: pendingAuthorization.client_id,
       user_id: pendingAuthorization.user_id,
       code_challenge: pendingAuthorization.code_challenge,
@@ -108,7 +108,7 @@ export class AuthService {
 
 
     return this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
-      const codeHash = this.hashAuthorizationCode(code);
+      const codeHash = this.hashValue(code);
       const record = records.find((item) => item.code_hash === codeHash);
 
       if (
@@ -295,7 +295,7 @@ export class AuthService {
     await this.accessTokenStorage.updateAccessTokens((records) => {
       records.push({
         id: randomUUID(),
-        token_hash: this.hashAuthorizationCode(accessToken),
+        token_hash: this.hashValue(accessToken),
         client_id: authorizationCode.client_id,
         user_id: authorizationCode.user_id,
         scope: [...authorizationCode.scope],
@@ -308,7 +308,7 @@ export class AuthService {
     return { access_token: accessToken, expires_at: expiresAt };
   }
 
-  private hashAuthorizationCode(code: string): string {
+  private hashValue(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
 }

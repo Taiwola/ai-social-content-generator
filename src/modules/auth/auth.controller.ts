@@ -36,13 +36,25 @@ export class AuthController {
 
   @Post('oauth/token')
   async tokenExchange(@Body() tokenDto: TokenRequestDto) {
-    return await this.authService.redeemAuthorizationCode(
+    const authorizationCode = await this.authService.redeemAuthorizationCode(
       tokenDto.code,
       tokenDto.code_verifier,
       tokenDto.client_id,
       tokenDto.redirect_uri,
     );
+
+    const accessToken = await this.authService.createAccessToken(
+      authorizationCode,
+    );
+
+    return {
+      access_token: accessToken.access_token,
+      token_type: 'Bearer',
+      expires_at: accessToken.expires_at,
+    };
   }
+
+
 
   @UseGuards(AuthGuard)
   @Post('oauth/authorize/:id/consent')
