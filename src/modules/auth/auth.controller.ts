@@ -44,12 +44,6 @@ export class AuthController {
     return this.authService.findAll();
   }
 
-  @Get('oauth/authorize')
-  async authorize() {
-    // Implement the logic for handling the OAuth authorization request here
-    return { message: 'Authorization endpoint' };
-  }
-
   @Get('verifier')
   generateCodeVerifier() {
     return this.authService.generateCodeVerifier();
