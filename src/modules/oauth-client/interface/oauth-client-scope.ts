@@ -1,0 +1,1 @@
+export const allowedScopes = ['profile', 'content:read', 'content:write'];

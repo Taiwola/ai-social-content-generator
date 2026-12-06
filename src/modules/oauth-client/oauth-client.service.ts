@@ -54,8 +54,12 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
         return client.redirect_uris.includes(redirectUri);
     }
 
-    validateScopes(scopes: string): Promise<boolean> {
-        throw new Error('Method not implemented.');
+    async validateScopes(clientId: string, scopes: string[]): Promise<boolean> {
+        const client = await this.findOne({ client_id: clientId })
+        if (!client || !client.is_active) {
+            return false;
+        }
+        return scopes.every((scope) => client.allowed_scopes.includes(scope));
     }
 
     private matchesFilter(
