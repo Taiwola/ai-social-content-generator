@@ -101,6 +101,8 @@ export class AuthService {
       throw new BadRequestException('Invalid code verifier');
     }
 
+
+
     return this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
       const codeHash = this.hashAuthorizationCode(code);
       const record = records.find((item) => item.code_hash === codeHash);
@@ -113,6 +115,14 @@ export class AuthService {
         throw new BadRequestException(
           'Authorization code is invalid, expired, or already used',
         );
+      }
+
+      if (record.client_id !== clientId) {
+        throw new BadRequestException('Invalid client');
+      }
+
+      if (record.redirect_uri !== redirectUri) {
+        throw new BadRequestException('Invalid redirect_uri');
       }
 
       if (this.generateCodeChallenge(verifier) !== record.code_challenge) {
