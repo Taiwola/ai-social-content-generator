@@ -46,9 +46,11 @@ export class AuthController {
     return this.authService.findAll();
   }
 
-  @Get('/oauth/authorize')
-  authorize(@Query() input: AuthorizationRequestDto) {
-    return this.authService.validateAuthorizationRequest(input);
+  @Get('oauth/authorize')
+  async authorize(@Query() input: AuthorizationRequestDto) {
+    await this.authService.validateAuthorizationRequest(input);
+
+     return { message: 'Authorization request is valid' };
   }
 
   @Get('verifier')
