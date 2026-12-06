@@ -36,15 +36,12 @@ export class AuthController {
 
   @Post('oauth/token')
   async tokenExchange(@Body() tokenDto: TokenRequestDto) {
-     await this.authService.redeemAuthorizationCode(
+    return await this.authService.redeemAuthorizationCode(
       tokenDto.code,
       tokenDto.code_verifier,
       tokenDto.client_id,
       tokenDto.redirect_uri,
     );
-    return {
-      access_token: 'mock_access_token',
-    }
   }
 
   @UseGuards(AuthGuard)
