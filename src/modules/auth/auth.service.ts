@@ -177,6 +177,12 @@ export class AuthService {
       throw new BadRequestException('Pending authorization not found');
     }
 
+    if (pendingAuthorization.status !== 'pending') {
+      throw new BadRequestException(
+        'Authorization request has already been decided',
+      );
+    }
+
     const expiresAt = Date.parse(pendingAuthorization.expires_at);
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
       throw new BadRequestException('Pending authorization has expired');
