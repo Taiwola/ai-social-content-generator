@@ -19,7 +19,7 @@ export class AuthService {
     @Inject(AUTHORIZATION_CODE_STORAGE)
     private readonly authorizationCodeStorage: AuthorizationCodeStorage,
     private readonly oauthClientService: OAuthClientService,
-  ) {}
+  ) { }
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';
@@ -52,7 +52,7 @@ export class AuthService {
   async createAuthorizationCode(
     input: AuthorizationRequestDto,
   ): Promise<{ code: string; expires_at: string }> {
-    this.validateAuthorizationCodeRequest(input);
+    await this.validateAuthorizationRequest(input);
 
     const code = randomBytes(32).toString('base64url');
     const record: AuthorizationCode = {
@@ -116,14 +116,14 @@ export class AuthService {
     });
   }
 
-  async validateAuthorizationCodeRequest(
+  async validateAuthorizationRequest(
     input: AuthorizationRequestDto,
   ): Promise<void> {
     const clientExists = await this.oauthClientService.exists({ client_id: input.client_id });
     if (!clientExists) {
       throw new BadRequestException('Invalid client_id');
     }
-    
+
     const redirectUriValid = await this.oauthClientService.validateRedirectUri(
       input.client_id,
       input.redirect_uri,
@@ -131,7 +131,10 @@ export class AuthService {
     if (!redirectUriValid) {
       throw new BadRequestException('Invalid redirect_uri');
     }
-    
+
+    if (!input.scope || !input.scope.trim()) {
+      throw new BadRequestException('Scope is required');
+    }
     const scopes = input.scope.trim().split(/\s+/);
     const scopesValid = await this.oauthClientService.validateScopes(
       input.client_id,
