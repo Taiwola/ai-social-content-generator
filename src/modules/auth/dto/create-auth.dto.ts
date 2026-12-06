@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { Equals, IsNotEmpty, IsString } from 'class-validator';
 
 export class CreateAuthDto { }
 
@@ -30,6 +30,7 @@ export class RedeemAuthorizationCodeDto {
 export class AuthorizationRequestDto {
     @IsNotEmpty()
     @IsString()
+    @Equals('code')
     response_type!: string;
     @IsNotEmpty()
     @IsString()
@@ -48,5 +49,6 @@ export class AuthorizationRequestDto {
     code_challenge!: string;
     @IsNotEmpty()
     @IsString()
+    @Equals('S256')
     code_challenge_method!: string;
 }
