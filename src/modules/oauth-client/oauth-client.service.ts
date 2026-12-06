@@ -48,10 +48,10 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
 
     async validateRedirectUri(clientId: string, redirectUri: string): Promise<boolean> {
         const client = await this.findOne({ client_id: clientId });
-        if (!client) {
-            return Promise.resolve(false);
+        if (!client || !client.is_active) {
+            return false;
         }
-        return Promise.resolve(client.redirect_uris.includes(redirectUri));
+        return client.redirect_uris.includes(redirectUri);
     }
 
     validateScopes(scopes: string): Promise<boolean> {
