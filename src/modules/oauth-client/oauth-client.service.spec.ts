@@ -50,4 +50,19 @@ describe('OauthClientService', () => {
     await expect(service.findByClientId('client-123')).resolves.toBe(client);
     await expect(service.findByClientId('missing-client')).resolves.toBeNull();
   });
+
+  it('returns whether any client matches the filter', async () => {
+    const client: OAuthClient = {
+      client_id: 'client-123',
+      client_name: 'Example',
+      client_type: 'public',
+      redirect_uris: ['https://example.com/callback'],
+      allowed_scopes: ['read'],
+      is_active: true,
+    };
+    Reflect.set(service, 'oauthClients', [client]);
+
+    await expect(service.exists({ client_type: 'public' })).resolves.toBe(true);
+    await expect(service.exists({ client_type: 'confidential' })).resolves.toBe(false);
+  });
 });

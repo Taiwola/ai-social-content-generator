@@ -23,16 +23,11 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
     }
 
     async findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
-        return this.oauthClients.find((client) =>
-            (filter.client_id === undefined || client.client_id === filter.client_id) &&
-            (filter.client_name === undefined || client.client_name === filter.client_name) &&
-            (filter.client_type === undefined || client.client_type === filter.client_type) &&
-            (filter.is_active === undefined || client.is_active === filter.is_active),
-        ) ?? null;
+        return this.oauthClients.find((client) => this.matchesFilter(client, filter)) ?? null;
     }
 
-    exists(filter: OAuthClientQueryFilter): Promise<boolean> {
-        throw new Error('Method not implemented.');
+    async exists(filter: OAuthClientQueryFilter): Promise<boolean> {
+        return this.oauthClients.some((client) => this.matchesFilter(client, filter));
     }
 
     update(id: string, data: unknown): Promise<OAuthClient | null> {
@@ -49,5 +44,17 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
 
     validateScopes(scopes: string): Promise<boolean> {
         throw new Error('Method not implemented.');
+    }
+
+    private matchesFilter(
+        client: OAuthClient,
+        filter: OAuthClientQueryFilter,
+    ): boolean {
+        return (
+            (filter.client_id === undefined || client.client_id === filter.client_id) &&
+            (filter.client_name === undefined || client.client_name === filter.client_name) &&
+            (filter.client_type === undefined || client.client_type === filter.client_type) &&
+            (filter.is_active === undefined || client.is_active === filter.is_active)
+        );
     }
 }
