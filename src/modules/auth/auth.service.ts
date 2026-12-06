@@ -338,6 +338,12 @@ export class AuthService {
   }
 
   async validateAccessToken(accessToken: string): Promise<{ client_id: string; user_id: string; scope: string[] }> {
+    if (typeof accessToken !== 'string' || accessToken.trim().length === 0) {
+      throw new BadRequestException(
+        'Access token is invalid, expired, or revoked',
+      );
+    }
+
     const hashValue = this.hashValue(accessToken);
     const token = await this.accessTokenStorage.findAccessTokenByHash(hashValue);
     if (

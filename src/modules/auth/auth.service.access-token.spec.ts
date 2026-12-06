@@ -68,6 +68,14 @@ describe('AuthService access-token validation', () => {
     expect(updateAccessTokens).not.toHaveBeenCalled();
   });
 
+  it.each(['', '   '])('rejects empty token input before lookup', async (token) => {
+    await expect(service.validateAccessToken(token)).rejects.toThrow(
+      'Access token is invalid, expired, or revoked',
+    );
+
+    expect(findAccessTokenByHash).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['missing', null],
     ['revoked', { ...accessToken, revoked_at: new Date().toISOString() }],

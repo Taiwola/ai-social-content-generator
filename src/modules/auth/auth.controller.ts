@@ -24,6 +24,7 @@ import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthGuard } from './guard/auth.guard';
 import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
 import type { Response } from 'express';
+import { AccessTokenGuard, type AuthenticatedRequest } from './guard/access-token.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -107,6 +108,12 @@ export class AuthController {
 
     return consentData
   }
+
+  @UseGuards(AccessTokenGuard)
+@Get('oauth/me')
+getAuthenticatedUser(@Req() req: AuthenticatedRequest) {
+  return req.auth;
+}
 
   @Get('verifier')
   generateCodeVerifier() {
