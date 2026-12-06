@@ -48,14 +48,19 @@ export class AuthController {
   @Get('oauth/authorize')
   async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
     const userId = req.user!.id;
-    const [pendingAuthorizationId, consentData] = await Promise.all([
-      this.authService.createPendingAuthorization(input, userId),
-      this.authService.prepareConsentPageData(input, userId),
-    ]);
+    const pendingAuthorizationId =
+      await this.authService.createPendingAuthorization(input, userId);
+    const {
+      pendingAuthorizationId: storedPendingAuthorizationId,
+      ...consentData
+    } = await this.authService.getPendingAuthorizationForConsent(
+      pendingAuthorizationId,
+      userId,
+    );
 
     return {
       consentData,
-      pendingAuthorizationId,
+      pendingAuthorizationId: storedPendingAuthorizationId,
     };
   }
 

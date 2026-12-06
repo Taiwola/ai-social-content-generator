@@ -9,8 +9,8 @@ import { AuthorizationCode } from './entities/auth.entity';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import type { AuthorizationCodeStorage } from '../../services/jsonStorageService/authorization-code-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
-import type { PendingAuthorizationStorage } from '@/services/jsonStorageService/pending-authorization-storage.interface';
-import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
+import type { PendingAuthorizationStorage } from '../../services/jsonStorageService/pending-authorization-storage.interface';
+import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import type { PendingAuthorization } from './entities/pending-authorization.entity';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
@@ -162,25 +162,39 @@ export class AuthService {
   }
 
 
-  async prepareConsentPageData(
-    input: AuthorizationRequestDto,
+  async getPendingAuthorizationForConsent(
+    pendingAuthorizationId: string,
     userId: string,
   ): Promise<{
     clientName: string;
     scopes: string[];
-    userId: string;
+    pendingAuthorizationId: string;
   }> {
-    const client = await this.oauthClientService.findOne({ client_id: input.client_id });
-    if (!client) {
-      throw new BadRequestException('Invalid client_id');
+    const pendingAuthorization =
+      await this.pendingAuthorizationStorage.findByIdAndUserId(
+        pendingAuthorizationId,
+        userId,
+      );
+    if (!pendingAuthorization) {
+      throw new BadRequestException('Pending authorization not found');
     }
 
-    const scopes = input.scope.trim().split(/\s+/);
+    const expiresAt = Date.parse(pendingAuthorization.expires_at);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      throw new BadRequestException('Pending authorization has expired');
+    }
+
+    const client = await this.oauthClientService.findOne({
+      client_id: pendingAuthorization.client_id,
+    });
+    if (!client) {
+      throw new BadRequestException('OAuth client no longer exists');
+    }
 
     return {
       clientName: client.client_name,
-      scopes,
-      userId,
+      scopes: [...pendingAuthorization.scope],
+      pendingAuthorizationId: pendingAuthorization.id,
     };
   }
 
