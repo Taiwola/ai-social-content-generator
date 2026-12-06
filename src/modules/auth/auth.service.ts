@@ -28,7 +28,7 @@ export class AuthService {
     private readonly oauthClientService: OAuthClientService,
     @Inject(PENDING_AUTHORIZATION_STORAGE)
     private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
-  ) {}
+  ) { }
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';
@@ -335,5 +335,22 @@ export class AuthService {
     if (client.client_type !== 'public') {
       throw new BadRequestException('Confidential clients are not supported');
     }
+  }
+
+  async validateAccessToken(accessToken: string): Promise<{ client_id: string; user_id: string; scope: string[] }> {
+    const hashValue = this.hashValue(accessToken);
+    const token = await this.accessTokenStorage.updateAccessTokens((records) => {
+      const token = records.find((item) => item.token_hash === hashValue);
+      if (!token || token.revoked_at !== null || Date.parse(token.expires_at) <= Date.now()) {
+        throw new BadRequestException('Access token is invalid, expired, or revoked');
+      }
+      return token;
+    })
+
+    return {
+      client_id: token.client_id,
+      user_id: token.user_id,
+      scope: [...token.scope],
+    };
   }
 }
