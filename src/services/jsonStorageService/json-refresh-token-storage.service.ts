@@ -80,6 +80,10 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
         return false;
       }
 
+      if (replacement.family_id !== token.family_id) {
+        return false;
+      }
+
       token.revoked_at = new Date(now).toISOString();
       token.replaced_by = replacement.id;
       records.push(replacement);
