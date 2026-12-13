@@ -400,7 +400,7 @@ export class AuthService {
         );
       }
 
-      throw new BadRequestException('Failed to rotate refresh token');
+      throw new BadRequestException('Refresh token reuse detected');
     }
     return { refresh_token: rawToken, expires_at: newToken.expires_at };
   }

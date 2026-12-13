@@ -259,6 +259,73 @@ describe('AuthService refresh-token rotation race', () => {
     await module.close();
   });
 
+  it('preserves the token family, client, user, and scopes on successful rotation', async () => {
+    findRefreshTokenByHash.mockResolvedValueOnce(activeToken);
+    rotateRefreshToken.mockResolvedValueOnce(true);
+
+    const result = await service.rotateRefreshToken(
+      'client-123',
+      'user-123',
+      'raw-refresh-token',
+    );
+
+    expect(result.refresh_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(rotateRefreshToken).toHaveBeenCalledWith(
+      activeToken.token_hash,
+      activeToken.client_id,
+      expect.objectContaining({
+        family_id: activeToken.family_id,
+        client_id: activeToken.client_id,
+        user_id: activeToken.user_id,
+        scope: activeToken.scope,
+        revoked_at: null,
+        replaced_by: null,
+      }),
+    );
+    expect(revokeTokenFamily).not.toHaveBeenCalled();
+  });
+
+  it('revokes the family when a previously rotated token is reused', async () => {
+    findRefreshTokenByHash.mockResolvedValueOnce({
+      ...activeToken,
+      revoked_at: new Date().toISOString(),
+      replaced_by: 'replacement-123',
+    });
+
+    await expect(
+      service.rotateRefreshToken(
+        'client-123',
+        'user-123',
+        'raw-refresh-token',
+      ),
+    ).rejects.toThrow('Refresh token has been revoked');
+
+    expect(revokeTokenFamily).toHaveBeenCalledWith(activeToken.family_id);
+    expect(rotateRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('does not revoke the family when a manually revoked token is presented', async () => {
+    const manuallyRevokedToken = {
+      ...activeToken,
+      revoked_at: new Date().toISOString(),
+      replaced_by: null,
+    };
+    findRefreshTokenByHash
+      .mockResolvedValueOnce(manuallyRevokedToken)
+      .mockResolvedValueOnce(manuallyRevokedToken);
+
+    await expect(
+      service.rotateRefreshToken(
+        'client-123',
+        'user-123',
+        'raw-refresh-token',
+      ),
+    ).rejects.toThrow('Failed to rotate refresh token');
+
+    expect(rotateRefreshToken).toHaveBeenCalledTimes(1);
+    expect(revokeTokenFamily).not.toHaveBeenCalled();
+  });
+
   it('revokes the token family when a failed rotation reveals the token was already rotated', async () => {
     findRefreshTokenByHash
       .mockResolvedValueOnce(activeToken)
