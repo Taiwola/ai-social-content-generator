@@ -91,6 +91,19 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
     });
   }
 
+  async revokeTokenFamily(familyId: string): Promise<number> {
+    return this.updateRefreshTokens((records) => {
+      let count = 0;
+      for (const record of records) {
+        if (record.family_id === familyId && record.revoked_at === null) {
+          record.revoked_at = new Date().toISOString();
+          count++;
+        }
+      }
+      return count;
+    });
+  }
+
   private async readRefreshTokens(): Promise<RefreshToken[]> {
     let contents: string;
 

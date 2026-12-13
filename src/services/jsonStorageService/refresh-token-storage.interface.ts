@@ -7,6 +7,7 @@ export interface RefreshTokenStorage {
   ): Promise<Result>;
   revokeRefreshToken(tokenHash: string, clientId: string): Promise<boolean>;
   rotateRefreshToken(tokenHash: string, clientId: string,  replacement: RefreshToken): Promise<boolean>;
+  revokeTokenFamily(familyId: string): Promise<number>;
 }
 
 export const REFRESH_TOKEN_STORAGE = Symbol('REFRESH_TOKEN_STORAGE');
