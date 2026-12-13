@@ -17,7 +17,6 @@ import {
   AuthorizationRequestDto,
   ConsentDecisionDto,
   CreateAuthDto,
-  RedeemAuthorizationCodeDto,
   TokenRequestDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
@@ -128,13 +127,24 @@ export class AuthController {
     return this.authService.findOne(+id);
   }
 
+
+  @UseGuards(AccessTokenGuard, ScopesGuard)
+  @RequireScopes('profile:write')
+  @Patch('oauth/me')
+  updateAuthenticatedUser(@Req() req: AuthenticatedRequest) {
+    return {
+      message: 'Profile update permission granted',
+      userId: req.auth?.userId,
+    };
+  }
+
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateAuthDto: UpdateAuthDto) {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() updateAuthDto: UpdateAuthDto) {
     return this.authService.update(+id, updateAuthDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.authService.remove(+id);
   }
 }
