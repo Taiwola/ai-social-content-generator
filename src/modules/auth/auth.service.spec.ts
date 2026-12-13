@@ -194,6 +194,110 @@ describe('AuthService', () => {
   });
 });
 
+describe('AuthService refresh-token rotation race', () => {
+  let service: AuthService;
+  let module: TestingModule;
+  let findRefreshTokenByHash: jest.Mock;
+  let rotateRefreshToken: jest.Mock;
+  let revokeTokenFamily: jest.Mock;
+
+  const activeToken: RefreshToken = {
+    id: 'refresh-123',
+    family_id: 'family-123',
+    token_hash: createHash('sha256')
+      .update('raw-refresh-token')
+      .digest('hex'),
+    client_id: 'client-123',
+    user_id: 'user-123',
+    scope: ['read'],
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    revoked_at: null,
+    replaced_by: null,
+  };
+
+  beforeEach(async () => {
+    findRefreshTokenByHash = jest.fn();
+    rotateRefreshToken = jest.fn().mockResolvedValue(false);
+    revokeTokenFamily = jest.fn().mockResolvedValue(1);
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AUTHORIZATION_CODE_STORAGE,
+          useValue: { updateAuthorizationCodes: jest.fn() },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: {},
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: {
+            findRefreshTokenByHash,
+            rotateRefreshToken,
+            revokeTokenFamily,
+            updateRefreshTokens: jest.fn(),
+          },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: {},
+        },
+        AuthService,
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+  });
+
+  it('revokes the token family when a failed rotation reveals the token was already rotated', async () => {
+    findRefreshTokenByHash
+      .mockResolvedValueOnce(activeToken)
+      .mockResolvedValueOnce({
+        ...activeToken,
+        revoked_at: new Date().toISOString(),
+        replaced_by: 'replacement-123',
+      });
+
+    await expect(
+      service.rotateRefreshToken(
+        'client-123',
+        'user-123',
+        'raw-refresh-token',
+      ),
+    ).rejects.toThrow('Failed to rotate refresh token');
+
+    expect(findRefreshTokenByHash).toHaveBeenCalledTimes(2);
+    expect(rotateRefreshToken).toHaveBeenCalledTimes(1);
+    expect(revokeTokenFamily).toHaveBeenCalledWith(activeToken.family_id);
+  });
+
+  it('does not revoke the family when the token was not rotated', async () => {
+    findRefreshTokenByHash
+      .mockResolvedValueOnce(activeToken)
+      .mockResolvedValueOnce(activeToken);
+
+    await expect(
+      service.rotateRefreshToken(
+        'client-123',
+        'user-123',
+        'raw-refresh-token',
+      ),
+    ).rejects.toThrow('Failed to rotate refresh token');
+
+    expect(revokeTokenFamily).not.toHaveBeenCalled();
+  });
+});
+
 describe('AuthService access-token validation', () => {
   let service: AuthService;
   let module: TestingModule;
