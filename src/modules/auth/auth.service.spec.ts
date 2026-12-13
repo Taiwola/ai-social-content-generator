@@ -2,21 +2,36 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { AuthService } from './auth.service';
 import { AuthorizationCode } from './entities/auth.entity';
+import type { AccessToken } from './entities/token.entity';
+import type { PendingAuthorization } from './entities/pending-authorization.entity';
+import type { RefreshToken } from './entities/refresh-token.entity';
 import { ACCESS_TOKEN_STORAGE } from '../../services/jsonStorageService/access-token-storage.interface';
 import { JsonStorageService } from '../../services/jsonStorageService/jsonStorage.service';
 import { AUTHORIZATION_CODE_STORAGE } from '../../services/jsonStorageService/authorization-code-storage.interface';
+import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
+import { REFRESH_TOKEN_STORAGE } from '../../services/jsonStorageService/refresh-token-storage.interface';
+import { OAuthClientService } from '../oauth-client/oauth-client.service';
+import type { OAuthClient } from '../oauth-client/entities/oauth-client.entity';
 
 describe('AuthService', () => {
   let service: AuthService;
   let module: TestingModule;
   let temporaryDirectory: string;
   let storagePath: string;
+  let refreshTokenRecords: RefreshToken[];
+  let updateRefreshTokens: jest.Mock;
 
   beforeEach(async () => {
     temporaryDirectory = await mkdtemp(join(tmpdir(), 'auth-service-'));
     storagePath = join(temporaryDirectory, 'authorization-codes.json');
+    refreshTokenRecords = [];
+    updateRefreshTokens = jest.fn(
+      async (update: (tokens: RefreshToken[]) => unknown) =>
+        update(refreshTokenRecords),
+    );
 
     module = await Test.createTestingModule({
       providers: [
@@ -27,6 +42,18 @@ describe('AuthService', () => {
         {
           provide: ACCESS_TOKEN_STORAGE,
           useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: {},
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: { updateRefreshTokens },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: {},
         },
         AuthService,
       ],
@@ -130,4 +157,532 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow('invalid format');
   });
+
+  it('creates and persists a hashed refresh token with the requested identity and scopes', async () => {
+    const clientId = 'client-123';
+    const userId = 'user-123';
+    const scopes = ['read', 'profile'];
+    const startedAt = Date.now();
+
+    const result = await service.refreshToken(clientId, userId, scopes);
+
+    expect(result.refresh_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(Date.parse(result.expires_at)).toBeGreaterThanOrEqual(
+      startedAt + 30 * 24 * 60 * 60 * 1000,
+    );
+    expect(Date.parse(result.expires_at)).toBeLessThanOrEqual(
+      Date.now() + 30 * 24 * 60 * 60 * 1000,
+    );
+    expect(updateRefreshTokens).toHaveBeenCalledTimes(1);
+    expect(refreshTokenRecords).toHaveLength(1);
+    expect(refreshTokenRecords[0]).toMatchObject({
+      id: expect.any(String),
+      family_id: expect.any(String),
+      token_hash: createHash('sha256')
+        .update(result.refresh_token)
+        .digest('hex'),
+      client_id: clientId,
+      user_id: userId,
+      scope: scopes,
+      created_at: expect.any(String),
+      expires_at: result.expires_at,
+      revoked_at: null,
+      replaced_by: null,
+    });
+    expect(refreshTokenRecords[0].token_hash).not.toBe(result.refresh_token);
+    expect(Date.parse(refreshTokenRecords[0].created_at)).not.toBeNaN();
+  });
 });
+
+describe('AuthService access-token validation', () => {
+  let service: AuthService;
+  let module: TestingModule;
+  let findAccessTokenByHash: jest.Mock;
+  let updateAccessTokens: jest.Mock;
+
+  const accessToken: AccessToken = {
+    id: 'token-123',
+    token_hash: createHash('sha256').update('bearer-token').digest('hex'),
+    client_id: 'client-123',
+    user_id: 'user-123',
+    scope: ['read'],
+    issued_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    revoked_at: null,
+  };
+
+  beforeEach(async () => {
+    findAccessTokenByHash = jest.fn().mockResolvedValue(accessToken);
+    updateAccessTokens = jest.fn();
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AUTHORIZATION_CODE_STORAGE,
+          useValue: { updateAuthorizationCodes: jest.fn() },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { findAccessTokenByHash, updateAccessTokens },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: {},
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: { updateRefreshTokens: jest.fn() },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: {},
+        },
+        AuthService,
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+  });
+
+  it('validates a token using a read-only hash lookup', async () => {
+    await expect(service.validateAccessToken('bearer-token')).resolves.toEqual({
+      client_id: 'client-123',
+      user_id: 'user-123',
+      scope: ['read'],
+    });
+
+    expect(findAccessTokenByHash).toHaveBeenCalledWith(accessToken.token_hash);
+    expect(updateAccessTokens).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '   '])('rejects empty token input before lookup', async (token) => {
+    await expect(service.validateAccessToken(token)).rejects.toThrow(
+      'Access token is invalid, expired, or revoked',
+    );
+
+    expect(findAccessTokenByHash).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['missing', null],
+    ['revoked', { ...accessToken, revoked_at: new Date().toISOString() }],
+    ['expired', { ...accessToken, expires_at: new Date(Date.now() - 1000).toISOString() }],
+  ])('rejects %s access tokens', async (_label, token) => {
+    findAccessTokenByHash.mockResolvedValueOnce(token);
+
+    await expect(
+      service.validateAccessToken('bearer-token'),
+    ).rejects.toThrow('Access token is invalid, expired, or revoked');
+
+    expect(updateAccessTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService consent lookup', () => {
+  let service: AuthService;
+  let module: TestingModule;
+  let pendingStorage: { findByIdAndUserId: jest.Mock };
+  let oauthClientService: { findOne: jest.Mock };
+
+  beforeEach(async () => {
+    pendingStorage = {
+      findByIdAndUserId: jest.fn().mockResolvedValue(createPendingAuthorization()),
+    };
+    oauthClientService = {
+      findOne: jest.fn().mockResolvedValue({ client_name: 'Example Client' }),
+    };
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AUTHORIZATION_CODE_STORAGE,
+          useValue: { updateAuthorizationCodes: jest.fn() },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: pendingStorage,
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: { updateRefreshTokens: jest.fn() },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: oauthClientService,
+        },
+        AuthService,
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+  });
+
+  it('loads consent details from the user-owned pending record', async () => {
+    await expect(
+      service.getPendingAuthorizationForConsent('pending-123', 'user-123'),
+    ).resolves.toEqual({
+      clientName: 'Example Client',
+      scopes: ['read', 'profile'],
+      pendingAuthorizationId: 'pending-123',
+    });
+
+    expect(pendingStorage.findByIdAndUserId).toHaveBeenCalledWith(
+      'pending-123',
+      'user-123',
+    );
+    expect(oauthClientService.findOne).toHaveBeenCalledWith({
+      client_id: 'client-123',
+    });
+  });
+
+  it('rejects when the pending record is not owned by the user', async () => {
+    pendingStorage.findByIdAndUserId.mockResolvedValueOnce(null);
+
+    await expect(
+      service.getPendingAuthorizationForConsent('pending-123', 'other-user'),
+    ).rejects.toThrow('Pending authorization not found');
+    expect(oauthClientService.findOne).not.toHaveBeenCalled();
+  });
+
+  it('rejects expired pending authorization records', async () => {
+    pendingStorage.findByIdAndUserId.mockResolvedValueOnce(
+      createPendingAuthorization({
+        expires_at: new Date(Date.now() - 1000).toISOString(),
+      }),
+    );
+
+    await expect(
+      service.getPendingAuthorizationForConsent('pending-123', 'user-123'),
+    ).rejects.toThrow('Pending authorization has expired');
+    expect(oauthClientService.findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService decideConsent', () => {
+  let service: AuthService;
+  let module: TestingModule;
+  let pendingRecord: PendingAuthorization | null;
+  let updatePendingAuthorization: jest.Mock;
+  let authorizationCodes: unknown[];
+  let updateAuthorizationCodes: jest.Mock;
+
+  beforeEach(async () => {
+    pendingRecord = createPendingAuthorization();
+    authorizationCodes = [];
+    updatePendingAuthorization = jest.fn(
+      async (
+        id: string,
+        userId: string,
+        update: (record: PendingAuthorization) => unknown,
+      ) => {
+        if (
+          !pendingRecord ||
+          pendingRecord.id !== id ||
+          pendingRecord.user_id !== userId
+        ) {
+          return null;
+        }
+
+        return update(pendingRecord);
+      },
+    );
+    updateAuthorizationCodes = jest.fn(
+      async (update: (records: unknown[]) => unknown) =>
+        update(authorizationCodes),
+    );
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AUTHORIZATION_CODE_STORAGE,
+          useValue: { updateAuthorizationCodes },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: { updateByIdAndUserId: updatePendingAuthorization },
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: { updateRefreshTokens: jest.fn() },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: {},
+        },
+        AuthService,
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+  });
+
+  it('updates once and creates a code from the updated record when approved', async () => {
+    const result = await service.decideConsent(
+      'pending-123',
+      'user-123',
+      'approve',
+    );
+
+    expect(updatePendingAuthorization).toHaveBeenCalledTimes(1);
+    expect(pendingRecord).toMatchObject({
+      status: 'approved',
+      decided_at: expect.any(String),
+    });
+    expect(result.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(authorizationCodes).toHaveLength(1);
+    expect(authorizationCodes[0]).toMatchObject({
+      client_id: 'client-123',
+      user_id: 'user-123',
+      code_challenge: 'A'.repeat(43),
+    });
+  });
+
+  it('updates once and handles denial without creating a code', async () => {
+    await expect(
+      service.decideConsent('pending-123', 'user-123', 'deny'),
+    ).resolves.toEqual({
+      decision: 'denied',
+      redirect_uri: 'https://client.example/callback',
+      state: 'request-state',
+    });
+
+    expect(updatePendingAuthorization).toHaveBeenCalledTimes(1);
+    expect(pendingRecord).toMatchObject({
+      status: 'denied',
+      decided_at: expect.any(String),
+    });
+    expect(updateAuthorizationCodes).not.toHaveBeenCalled();
+  });
+
+  it('rejects when storage finds no record for the ID and user', async () => {
+    pendingRecord = null;
+
+    await expect(
+      service.decideConsent('pending-123', 'different-user', 'approve'),
+    ).rejects.toThrow('Pending authorization not found');
+
+    expect(updatePendingAuthorization).toHaveBeenCalledTimes(1);
+    expect(updateAuthorizationCodes).not.toHaveBeenCalled();
+  });
+
+  it('rejects records already decided or expired inside the update callback', async () => {
+    pendingRecord = createPendingAuthorization({ status: 'denied' });
+
+    await expect(
+      service.decideConsent('pending-123', 'user-123', 'approve'),
+    ).rejects.toThrow('already been decided');
+
+    pendingRecord = createPendingAuthorization({
+      expires_at: new Date(Date.now() - 1000).toISOString(),
+    });
+
+    await expect(
+      service.decideConsent('pending-123', 'user-123', 'approve'),
+    ).rejects.toThrow('has expired');
+
+    expect(updatePendingAuthorization).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AuthService token exchange', () => {
+  let service: AuthService;
+  let module: TestingModule;
+  let authorizationCodes: AuthorizationCode[];
+  let updateAuthorizationCodes: jest.Mock;
+  let findClient: jest.Mock;
+
+  const publicClient: OAuthClient = {
+    client_id: 'client-123',
+    client_name: 'Example',
+    client_type: 'public',
+    redirect_uris: ['https://client.example/callback'],
+    allowed_scopes: ['read'],
+    is_active: true,
+  };
+
+  beforeEach(async () => {
+    authorizationCodes = [];
+    updateAuthorizationCodes = jest.fn(
+      async (update: (records: AuthorizationCode[]) => unknown) =>
+        update(authorizationCodes),
+    );
+    findClient = jest.fn().mockResolvedValue(publicClient);
+
+    module = await Test.createTestingModule({
+      providers: [
+        {
+          provide: AUTHORIZATION_CODE_STORAGE,
+          useValue: { updateAuthorizationCodes },
+        },
+        {
+          provide: ACCESS_TOKEN_STORAGE,
+          useValue: { updateAccessTokens: jest.fn() },
+        },
+        {
+          provide: PENDING_AUTHORIZATION_STORAGE,
+          useValue: {},
+        },
+        {
+          provide: REFRESH_TOKEN_STORAGE,
+          useValue: { updateRefreshTokens: jest.fn() },
+        },
+        {
+          provide: OAuthClientService,
+          useValue: {
+            findOne: findClient,
+            validateRedirectUri: jest.fn().mockResolvedValue(true),
+            validateScopes: jest.fn().mockResolvedValue(true),
+          },
+        },
+        AuthService,
+      ],
+    }).compile();
+
+    service = module.get(AuthService);
+  });
+
+  afterEach(async () => {
+    await module.close();
+  });
+
+  it('redeems a public client authorization code using the authorization_code grant and PKCE', async () => {
+    const verifier = 'v'.repeat(43);
+    const code = 'C'.repeat(43);
+    authorizationCodes.push(createAuthorizationCode(code, verifier));
+
+    await expect(
+      service.redeemAuthorizationCode(
+        code,
+        verifier,
+        publicClient.client_id,
+        publicClient.redirect_uris[0],
+        'authorization_code',
+      ),
+    ).resolves.toMatchObject({
+      client_id: publicClient.client_id,
+      used_at: expect.any(String),
+    });
+
+    expect(findClient).toHaveBeenCalledWith({
+      client_id: publicClient.client_id,
+    });
+  });
+
+  it('rejects unsupported grant types before looking up or consuming a code', async () => {
+    await expect(
+      service.redeemAuthorizationCode(
+        'C'.repeat(43),
+        'v'.repeat(43),
+        publicClient.client_id,
+        publicClient.redirect_uris[0],
+        'client_credentials',
+      ),
+    ).rejects.toThrow('Unsupported grant_type');
+
+    expect(findClient).not.toHaveBeenCalled();
+    expect(updateAuthorizationCodes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unknown', null, 'Invalid or inactive client'],
+    ['inactive', { ...publicClient, is_active: false }, 'Invalid or inactive client'],
+    [
+      'confidential',
+      { ...publicClient, client_type: 'confidential' },
+      'Confidential clients are not supported',
+    ],
+  ])('rejects %s clients before consuming an authorization code', async (_label, client, message) => {
+    findClient.mockResolvedValueOnce(client);
+
+    await expect(
+      service.redeemAuthorizationCode(
+        'C'.repeat(43),
+        'v'.repeat(43),
+        publicClient.client_id,
+        publicClient.redirect_uris[0],
+        'authorization_code',
+      ),
+    ).rejects.toThrow(message);
+
+    expect(updateAuthorizationCodes).not.toHaveBeenCalled();
+  });
+
+  it('does not allow confidential clients to start the PKCE authorization flow', async () => {
+    findClient.mockResolvedValueOnce({
+      ...publicClient,
+      client_type: 'confidential',
+    });
+
+    await expect(
+      service.validateAuthorizationRequest({
+        response_type: 'code',
+        client_id: publicClient.client_id,
+        redirect_uri: publicClient.redirect_uris[0],
+        scope: 'read',
+        state: 'request-state',
+        code_challenge: 'A'.repeat(43),
+        code_challenge_method: 'S256',
+      }),
+    ).rejects.toThrow('Only public clients are supported');
+  });
+});
+
+function createPendingAuthorization(
+  overrides: Partial<PendingAuthorization> = {},
+): PendingAuthorization {
+  return {
+    id: 'pending-123',
+    user_id: 'user-123',
+    client_id: 'client-123',
+    redirect_uri: 'https://client.example/callback',
+    scope: ['read', 'profile'],
+    state: 'request-state',
+    code_challenge: 'A'.repeat(43),
+    code_challenge_method: 'S256',
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    status: 'pending',
+    decided_at: null,
+    ...overrides,
+  };
+}
+
+function createAuthorizationCode(
+  code: string,
+  verifier: string,
+): AuthorizationCode {
+  return {
+    id: 'authorization-123',
+    code_hash: createHash('sha256').update(code).digest('hex'),
+    client_id: 'client-123',
+    user_id: 'user-123',
+    redirect_uri: 'https://client.example/callback',
+    scope: ['read'],
+    code_challenge: createHash('sha256')
+      .update(verifier)
+      .digest('base64url'),
+    code_challenge_method: 'S256',
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    used_at: null,
+  };
+}
