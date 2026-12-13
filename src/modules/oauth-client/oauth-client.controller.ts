@@ -21,7 +21,7 @@ export class OAuthClientController {
     if (clientExist) {
       throw new BadRequestException('Client with the same name already exists');
     }
-    if (allowedScopes.some((scope) => !createOAuthClientDto.allowed_scopes.includes(scope))) {
+    if (createOAuthClientDto.allowed_scopes.some((scope) => !allowedScopes.includes(scope))) {
       throw new BadRequestException(`Invalid scope(s)(
                     ${createOAuthClientDto.allowed_scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}
                     ) provided`);
