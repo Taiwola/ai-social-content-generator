@@ -73,10 +73,10 @@ export class ConsentDecisionDto {
 }
 
 export class TokenRequestDto {
-    @Equals('authorization_code')
+    @IsIn(['authorization_code', 'refresh_token'])
     @IsNotEmpty()
     @IsString()
-    grant_type!: string
+    grant_type!: 'authorization_code' | 'refresh_token';
 
     @IsNotEmpty()
     @IsString()
