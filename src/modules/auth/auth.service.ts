@@ -360,7 +360,7 @@ export class AuthService {
       !existingToken ||
       existingToken.client_id !== clientId ||
       existingToken.user_id !== userId ||
-      Date.parse(existingToken.expires_at) <= Date.now()
+      !Number.isFinite(Date.parse(existingToken.expires_at))
     ) {
       throw new BadRequestException('Invalid or expired refresh token');
     }
@@ -390,6 +390,7 @@ export class AuthService {
     if (!rotated) {
       const currentToken =
         await this.refreshTokenStorage.findRefreshTokenByHash(hashValue);
+
       if (
         currentToken &&
         currentToken.revoked_at !== null &&
@@ -398,9 +399,11 @@ export class AuthService {
         await this.refreshTokenStorage.revokeTokenFamily(
           currentToken.family_id,
         );
+
+        throw new BadRequestException('Refresh token reuse detected');
       }
 
-      throw new BadRequestException('Refresh token reuse detected');
+      throw new BadRequestException('Failed to rotate refresh token');
     }
     return { refresh_token: rawToken, expires_at: newToken.expires_at };
   }
