@@ -10,7 +10,7 @@ export class ScopesGuard implements CanActivate {
         private readonly reflector: Reflector
     ) { }
 
-    canActivate(context: ExecutionContext): boolean | Promise<boolean> | Observable<boolean> {
+    canActivate(context: ExecutionContext): boolean {
         const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
         const scopes = this.reflector.getAllAndOverride<string[]>(
             REQUIRED_SCOPES_KEY,
