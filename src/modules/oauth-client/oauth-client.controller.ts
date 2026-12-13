@@ -17,15 +17,24 @@ export class OAuthClientController {
   @Post()
   @UsePipes(new CreateOAuthClientValidationPipe())
   async create(@Body() createOAuthClientDto: CreateOAuthClientDto) {
-    const clientExist = await this.oauthClientService.exists({ client_name: createOAuthClientDto.client_name });
+    const clientName = createOAuthClientDto.client_name.trim();
+    const scopes = createOAuthClientDto.allowed_scopes.map(
+      (scope) => scope.trim(),
+    );
+    const clientExist = await this.oauthClientService.exists({ client_name: clientName });
     if (clientExist) {
       throw new BadRequestException('Client with the same name already exists');
     }
-    if (createOAuthClientDto.allowed_scopes.some((scope) => !allowedScopes.includes(scope))) {
+
+    if (scopes.some((scope) => !allowedScopes.includes(scope))) {
       throw new BadRequestException(`Invalid scope(s)(
-                    ${createOAuthClientDto.allowed_scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}
+                    ${scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}
                     ) provided`);
     }
-    return await this.oauthClientService.create(createOAuthClientDto);
+    return await this.oauthClientService.create({
+      ...createOAuthClientDto,
+      client_name: clientName,
+      allowed_scopes: scopes,
+    });
   }
 }
