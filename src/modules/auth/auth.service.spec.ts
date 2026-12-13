@@ -950,7 +950,7 @@ describe('AuthService token exchange', () => {
 
       await expect(
         service.revokeRefreshToken('raw-refresh-token', 'unknown-client'),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Invalid or inactive client');
 
       expect(revokeRefreshToken).not.toHaveBeenCalled();
     });
@@ -978,7 +978,7 @@ describe('AuthService token exchange', () => {
 
       await expect(
         service.revokeRefreshToken('raw-refresh-token', 'client-123'),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Confidential clients are not supported');
 
       expect(revokeRefreshToken).not.toHaveBeenCalled();
     });
