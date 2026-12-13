@@ -14,10 +14,18 @@ import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import { REFRESH_TOKEN_STORAGE } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import type { RefreshTokenStorage } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import { ServicesModule } from '../../services/services.module';
+import {
+    ACCESS_TOKEN_STORAGE,
+} from '../../services/jsonStorageService/access-token-storage.interface';
+
+import type {
+    AccessTokenStorage,
+} from '../../services/jsonStorageService/access-token-storage.interface';
+import { ACCESS_TOKEN_STORAGE_PATH } from '../../services/jsonStorageService/jsonStorage.module';
 
 describe('Auth integration environment', () => {
     let app: INestApplication;
-    let module: TestingModule;
+    let testingModule: TestingModule;
 
     let authService: AuthService;
     let oauthClientService: OAuthClientService;
@@ -26,10 +34,18 @@ describe('Auth integration environment', () => {
     let clientId: string;
     let rawRefreshToken: string;
 
+    let accessTokenStorage: AccessTokenStorage;
+
     const testStoragePath = join(
         process.cwd(),
         '.temp',
         'refresh-tokens.integration-test.json',
+    );
+
+    const testAccessTokenStoragePath = join(
+        process.cwd(),
+        '.temp',
+        'access-tokens.integration-test.json',
     );
 
     beforeAll(async () => {
@@ -37,10 +53,14 @@ describe('Auth integration environment', () => {
             imports: [AuthModule, ServicesModule],
         });
 
-        const testingModule = await moduleBuilder
+        testingModule = await moduleBuilder
             .overrideProvider(REFRESH_TOKEN_STORAGE_PATH)
             .useValue(testStoragePath)
+            .overrideProvider(ACCESS_TOKEN_STORAGE_PATH)
+            .useValue(testAccessTokenStoragePath)
             .compile();
+
+
 
         app = testingModule.createNestApplication();
 
@@ -57,6 +77,7 @@ describe('Auth integration environment', () => {
         authService = testingModule.get(AuthService);
         oauthClientService = testingModule.get(OAuthClientService);
         refreshTokenStorage = testingModule.get(REFRESH_TOKEN_STORAGE);
+        accessTokenStorage = testingModule.get(ACCESS_TOKEN_STORAGE);
     });
 
     beforeEach(async () => {
@@ -81,6 +102,7 @@ describe('Auth integration environment', () => {
     afterAll(async () => {
         await app.close();
         await unlink(testStoragePath).catch(() => undefined);
+        await unlink(testAccessTokenStoragePath).catch(() => undefined);
     });
 
 
@@ -343,4 +365,245 @@ describe('Auth integration environment', () => {
             })
             .expect(400);
     });
+
+
+    it('should authenticate a request using a valid access token', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        const response = await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(200);
+
+        expect(response.body).toEqual({
+            userId: 'integration-test-user',
+            clientId,
+            scope: ['profile:read'],
+        });
+    });
+
+    it('should reject a request without an access token', async () => {
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .expect(401);
+    });
+
+    it('should reject a malformed Bearer token', async () => {
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', 'Bearer')
+            .expect(401);
+    });
+
+    it('should reject an unknown access token', async () => {
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', 'Bearer unknown-access-token')
+            .expect(401);
+    });
+
+
+    it('should reject an expired access token', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        const tokenHash = createHash('sha256')
+            .update(token.access_token)
+            .digest('hex');
+
+        await accessTokenStorage.updateAccessTokens((records) => {
+            const storedToken = records.find(
+                (record) => record.token_hash === tokenHash,
+            );
+
+            if (storedToken) {
+                storedToken.expires_at = new Date(Date.now() - 1000).toISOString();
+            }
+        });
+
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(401);
+    });
+
+
+    it('should reject a revoked access token', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        await authService.revokeAccessToken(token.access_token, clientId);
+
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(401);
+    });
+
+
+    it('should reject an access token without the required scope', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: [],
+        });
+
+        await request(app.getHttpServer())
+            .get('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(403);
+    });
+
+    it('should revoke an access token through the HTTP endpoint', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        const tokenHash = createHash('sha256')
+            .update(token.access_token)
+            .digest('hex');
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/revoke')
+            .send({
+                access_token: token.access_token,
+                client_id: clientId,
+            })
+            .expect(200);
+
+        const storedToken =
+            await accessTokenStorage.findAccessTokenByHash(tokenHash);
+
+        expect(storedToken).not.toBeNull();
+        expect(storedToken?.revoked_at).not.toBeNull();
+    });
+
+
+    it('should allow repeated revocation of the same access token', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        const payload = {
+            access_token: token.access_token,
+            client_id: clientId,
+        };
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/revoke')
+            .send(payload)
+            .expect(200);
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/revoke')
+            .send(payload)
+            .expect(200);
+
+        const tokenHash = createHash('sha256')
+            .update(token.access_token)
+            .digest('hex');
+
+        const storedToken =
+            await accessTokenStorage.findAccessTokenByHash(tokenHash);
+
+        expect(storedToken?.revoked_at).not.toBeNull();
+    });
+
+
+    it('should not allow one client to revoke another client access token', async () => {
+        const anotherClient = await oauthClientService.create({
+            client_name: 'Another Integration Client',
+            client_type: 'public',
+            redirect_uris: ['http://localhost/another-callback'],
+            allowed_scopes: ['profile:read'],
+        });
+
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/revoke')
+            .send({
+                access_token: token.access_token,
+                client_id: anotherClient.client_id,
+            })
+            .expect(200);
+
+        const tokenHash = createHash('sha256')
+            .update(token.access_token)
+            .digest('hex');
+
+        const storedToken =
+            await accessTokenStorage.findAccessTokenByHash(tokenHash);
+
+        expect(storedToken?.revoked_at).toBeNull();
+    });
+
+    it('should reject access-token revocation with unexpected properties', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/revoke')
+            .send({
+                access_token: token.access_token,
+                client_id: clientId,
+                user_id: 'integration-test-user',
+            })
+            .expect(400);
+    });
+
+
+    it('should allow an access token with profile:write scope to update the profile', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:write'],
+        });
+
+        const response = await request(app.getHttpServer())
+            .patch('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(200);
+
+        expect(response.body).toEqual({
+            message: 'Profile update permission granted',
+            userId: 'integration-test-user',
+        });
+    });
+
+    it('should reject an access token with profile:read scope on the profile update route', async () => {
+        const token = await authService.createAccessToken({
+            client_id: clientId,
+            user_id: 'integration-test-user',
+            scope: ['profile:read'],
+        });
+
+        await request(app.getHttpServer())
+            .patch('/auth/oauth/me')
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .expect(403);
+    });
+
+
 });
