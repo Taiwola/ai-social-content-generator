@@ -212,6 +212,28 @@ describe('JsonRefreshTokenStorageService', () => {
     expect(JSON.parse(storedContents)).toEqual([refreshToken]);
   });
 
+  it('rejects a replacement token from a different family without modifying records', async () => {
+    const replacement: RefreshToken = {
+      ...refreshToken,
+      id: 'refresh-456',
+      family_id: 'different-family',
+      token_hash: 'replacement-token-hash',
+      created_at: new Date().toISOString(),
+    };
+    await writeFile(filePath, JSON.stringify([refreshToken], null, 2), 'utf8');
+
+    await expect(
+      storage.rotateRefreshToken(
+        refreshToken.token_hash,
+        refreshToken.client_id,
+        replacement,
+      ),
+    ).resolves.toBe(false);
+
+    const storedContents = await readFile(filePath, 'utf8');
+    expect(JSON.parse(storedContents)).toEqual([refreshToken]);
+  });
+
   it('validates required dates and nullable refresh-token fields', async () => {
     const missingFamilyId: Partial<RefreshToken> = { ...refreshToken };
     delete missingFamilyId.family_id;
