@@ -3,12 +3,20 @@ import { OAuthClient } from './entities/oauth-client.entity';
 import { OAuthClientQueryFilter } from './interface/query-filter';
 import { randomBytes } from 'node:crypto';
 import { CreateOAuthClientDto } from './dto/create-oauth-client.dto';
+import { allowedScopes } from './interface/oauth-client-scope';
 
 @Injectable()
 export class OAuthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
     private readonly oauthClients: OAuthClient[] = [];
 
     async create(data: CreateOAuthClientDto): Promise<OAuthClient> {
+
+        if (allowedScopes.some((scope) => !data.allowed_scopes.includes(scope))) {
+            throw new Error(`Invalid scope(s)(
+                ${data.allowed_scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}
+                ) provided`);
+        }
+
         const client: OAuthClient = {
             client_id: randomBytes(16).toString('hex'),
             client_name: data.client_name.trim(),
