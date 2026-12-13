@@ -55,6 +55,16 @@ export class AuthorizationRequestDto {
 }
 
 
+export class RevokeAccessTokenDto {
+    @IsNotEmpty()
+    @IsString()
+    access_token!: string;
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+}
+
+
 export class ConsentDecisionDto {
     @IsNotEmpty()
     @IsString()
