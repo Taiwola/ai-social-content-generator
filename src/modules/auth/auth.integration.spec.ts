@@ -606,4 +606,35 @@ describe('Auth integration environment', () => {
     });
 
 
+    it('should reject a refresh token with an invalid expiry timestamp', async () => {
+        const tokenHash = createHash('sha256')
+            .update(rawRefreshToken)
+            .digest('hex');
+
+        await refreshTokenStorage.updateRefreshTokens((records) => {
+            const token = records.find(
+                (record) => record.token_hash === tokenHash,
+            );
+
+            if (token) {
+                token.expires_at = 'invalid-date';
+            }
+        });
+
+        await request(app.getHttpServer())
+            .post('/auth/oauth/token')
+            .send({
+                grant_type: 'refresh_token',
+                client_id: clientId,
+                refresh_token: rawRefreshToken,
+            })
+            .expect(400);
+
+        const storedToken =
+            await refreshTokenStorage.findRefreshTokenByHash(tokenHash);
+
+        expect(storedToken?.revoked_at).toBeNull();
+    });
+
+
 });

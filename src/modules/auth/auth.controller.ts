@@ -181,10 +181,10 @@ export class AuthController {
 
 
 
-  @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.authService.findOne(+id);
-  }
+  // @Get(':id')
+  // findOne(@Param('id', ParseUUIDPipe) id: string) {
+  //   return this.authService.findOne(+id);
+  // }
 
 
   @UseGuards(AccessTokenGuard, ScopesGuard)

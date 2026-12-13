@@ -23,6 +23,11 @@ export class AuthModule implements NestModule {
       .forRoutes({ path: 'auth/oauth/authorize', method: RequestMethod.GET }, {
         path: 'auth/oauth/authorize/:id/consent',
         method: RequestMethod.POST,
-      },);
+      },
+        {
+          path: 'auth/google',
+          method: RequestMethod.GET,
+        }
+      );
   }
 }
