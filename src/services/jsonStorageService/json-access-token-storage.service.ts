@@ -31,17 +31,22 @@ export class JsonAccessTokenStorageService implements AccessTokenStorage {
     });
   }
 
-  async revokeAccessToken(tokenHash: string, clientId: string): Promise<boolean> {
-    const records = await this.readAccessTokens();
-    const tokenIndex = records.findIndex((record) => record.token_hash === tokenHash && record.client_id === clientId);
+  async revokeAccessToken(
+    tokenHash: string,
+    clientId: string,
+  ): Promise<boolean> {
+    return this.updateAccessTokens((records) => {
+      const token = records.find(
+        (record) =>
+          record.token_hash === tokenHash &&
+          record.client_id === clientId,
+      );
 
-    if (tokenIndex === -1) {
-      return false;
-    }
+      if (!token || token.revoked_at !== null) {
+        return false;
+      }
 
-
-    return await this.updateAccessTokens((records) => {
-      records[tokenIndex].revoked_at = new Date().toISOString();
+      token.revoked_at = new Date().toISOString();
       return true;
     });
   }
