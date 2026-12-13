@@ -64,14 +64,20 @@ describe('JsonRefreshTokenStorageService', () => {
     expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
   });
 
-  it('revokes a matching unexpired token and records its replacement', async () => {
+  it('rotates a matching unexpired token and records its replacement', async () => {
+    const replacement: RefreshToken = {
+      ...refreshToken,
+      id: 'refresh-456',
+      token_hash: 'replacement-token-hash',
+      created_at: new Date().toISOString(),
+    };
     await writeFile(filePath, JSON.stringify([refreshToken]), 'utf8');
 
     await expect(
       storage.rotateRefreshToken(
         refreshToken.token_hash,
         refreshToken.client_id,
-        'replacement-token-id',
+        replacement,
       ),
     ).resolves.toBe(true);
 
@@ -79,40 +85,90 @@ describe('JsonRefreshTokenStorageService', () => {
       await readFile(filePath, 'utf8'),
     ) as RefreshToken[];
     expect(storedTokens[0]).toMatchObject({
-      replaced_by: 'replacement-token-id',
+      revoked_at: expect.any(String),
+      replaced_by: replacement.id,
     });
     expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
+    expect(storedTokens).toHaveLength(2);
+    expect(storedTokens[1]).toEqual(replacement);
   });
 
   it.each([
-    ['unknown token', 'unknown-hash', refreshToken.client_id, refreshToken.expires_at],
-    ['wrong client', refreshToken.token_hash, 'wrong-client', refreshToken.expires_at],
-    [
-      'expired token',
-      refreshToken.token_hash,
-      refreshToken.client_id,
-      '2020-01-01T00:00:00.000Z',
-    ],
+    {
+      caseName: 'unknown token',
+      tokenHash: 'unknown-hash',
+      clientId: refreshToken.client_id,
+      expiresAt: refreshToken.expires_at,
+      revokedAt: null,
+    },
+    {
+      caseName: 'wrong client',
+      tokenHash: refreshToken.token_hash,
+      clientId: 'wrong-client',
+      expiresAt: refreshToken.expires_at,
+      revokedAt: null,
+    },
+    {
+      caseName: 'expired token',
+      tokenHash: refreshToken.token_hash,
+      clientId: refreshToken.client_id,
+      expiresAt: '2020-01-01T00:00:00.000Z',
+      revokedAt: null,
+    },
+    {
+      caseName: 'already revoked token',
+      tokenHash: refreshToken.token_hash,
+      clientId: refreshToken.client_id,
+      expiresAt: refreshToken.expires_at,
+      revokedAt: '2026-12-13T12:30:00.000Z',
+    },
   ])(
-    'does not replace a %s',
-    async (_reason, tokenHash, clientId, expiresAt) => {
+    'does not rotate a $caseName',
+    async ({ tokenHash, clientId, expiresAt, revokedAt }) => {
       await writeFile(
         filePath,
-        JSON.stringify([{ ...refreshToken, expires_at: expiresAt }]),
+        JSON.stringify([
+          {
+            ...refreshToken,
+            expires_at: expiresAt,
+            revoked_at: revokedAt,
+          },
+        ]),
         'utf8',
       );
 
       await expect(
-        storage.rotateRefreshToken(tokenHash, clientId, 'replacement-id'),
+        storage.rotateRefreshToken(tokenHash, clientId, refreshToken),
       ).resolves.toBe(false);
 
       const storedTokens = JSON.parse(
         await readFile(filePath, 'utf8'),
       ) as RefreshToken[];
-      expect(storedTokens[0].revoked_at).toBeNull();
+      expect(storedTokens[0].revoked_at).toBe(revokedAt);
       expect(storedTokens[0].replaced_by).toBeNull();
     },
   );
+
+  it('does not modify records when the replacement token is invalid', async () => {
+    const invalidReplacement: RefreshToken = {
+      ...refreshToken,
+      id: 'refresh-456',
+      token_hash: 'replacement-token-hash',
+      family_id: ' ',
+    };
+    await writeFile(filePath, JSON.stringify([refreshToken], null, 2), 'utf8');
+
+    await expect(
+      storage.rotateRefreshToken(
+        refreshToken.token_hash,
+        refreshToken.client_id,
+        invalidReplacement,
+      ),
+    ).resolves.toBe(false);
+
+    const storedContents = await readFile(filePath, 'utf8');
+    expect(JSON.parse(storedContents)).toEqual([refreshToken]);
+  });
 
   it('validates required dates and nullable refresh-token fields', async () => {
     const missingFamilyId: Partial<RefreshToken> = { ...refreshToken };

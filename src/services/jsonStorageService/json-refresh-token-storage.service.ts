@@ -55,20 +55,35 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
   async rotateRefreshToken(
     tokenHash: string,
     clientId: string,
-    replacedBy: string | null,
+    replacement: RefreshToken,
   ): Promise<boolean> {
     return this.updateRefreshTokens((records) => {
-      // Find the token that matches the provided tokenHash and clientId, and is not expired
       const token = records.find(
         (record) =>
-          record.token_hash === tokenHash && record.client_id === clientId && record.expires_at > new Date().toISOString()
+          record.token_hash === tokenHash && record.client_id === clientId,
       );
-      if (token) {
-        token.revoked_at = new Date().toISOString();
-        token.replaced_by = replacedBy;
-        return true;
+
+      const now = Date.now();
+      if (
+        !token ||
+        token.revoked_at !== null ||
+        !Number.isFinite(Date.parse(token.expires_at)) ||
+        Date.parse(token.expires_at) <= now ||
+        !this.isRefreshToken(replacement) ||
+        replacement.id === token.id ||
+        records.some(
+          (record) =>
+            record.id === replacement.id ||
+            record.token_hash === replacement.token_hash,
+        )
+      ) {
+        return false;
       }
-      return false;
+
+      token.revoked_at = new Date(now).toISOString();
+      token.replaced_by = replacement.id;
+      records.push(replacement);
+      return true;
     });
   }
 
