@@ -64,6 +64,100 @@ describe('JsonRefreshTokenStorageService', () => {
     expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
   });
 
+  it('revokes all active tokens in a family and returns their count', async () => {
+    const records: RefreshToken[] = [
+      refreshToken,
+      {
+        ...refreshToken,
+        id: 'refresh-456',
+        token_hash: 'refresh-token-hash-456',
+      },
+    ];
+    await writeFile(filePath, JSON.stringify(records), 'utf8');
+
+    await expect(
+      storage.revokeTokenFamily(refreshToken.family_id),
+    ).resolves.toBe(2);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens).toHaveLength(2);
+    expect(
+      storedTokens.every((record) => record.revoked_at !== null),
+    ).toBe(true);
+    expect(
+      storedTokens.every((record) => Number.isFinite(Date.parse(record.revoked_at!))),
+    ).toBe(true);
+  });
+
+  it('leaves already-revoked family tokens unchanged and excludes them from the count', async () => {
+    const previouslyRevokedAt = '2026-12-13T12:30:00.000Z';
+    const records: RefreshToken[] = [
+      refreshToken,
+      {
+        ...refreshToken,
+        id: 'refresh-revoked',
+        token_hash: 'refresh-token-hash-revoked',
+        revoked_at: previouslyRevokedAt,
+      },
+    ];
+    await writeFile(filePath, JSON.stringify(records), 'utf8');
+
+    await expect(
+      storage.revokeTokenFamily(refreshToken.family_id),
+    ).resolves.toBe(1);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens[0].revoked_at).not.toBeNull();
+    expect(storedTokens[1].revoked_at).toBe(previouslyRevokedAt);
+  });
+
+  it('leaves tokens from other families untouched', async () => {
+    const otherFamilyToken: RefreshToken = {
+      ...refreshToken,
+      id: 'refresh-other-family',
+      family_id: 'family-other',
+      token_hash: 'refresh-token-hash-other',
+    };
+    await writeFile(
+      filePath,
+      JSON.stringify([refreshToken, otherFamilyToken]),
+      'utf8',
+    );
+
+    await expect(
+      storage.revokeTokenFamily(refreshToken.family_id),
+    ).resolves.toBe(1);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens[0].revoked_at).not.toBeNull();
+    expect(storedTokens[1].revoked_at).toBeNull();
+  });
+
+  it('returns zero when a family has no active tokens', async () => {
+    const records: RefreshToken[] = [
+      {
+        ...refreshToken,
+        revoked_at: '2026-12-13T12:30:00.000Z',
+      },
+    ];
+    await writeFile(filePath, JSON.stringify(records), 'utf8');
+
+    await expect(
+      storage.revokeTokenFamily(refreshToken.family_id),
+    ).resolves.toBe(0);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens[0].revoked_at).toBe(records[0].revoked_at);
+  });
+
   it('rotates a matching unexpired token and records its replacement', async () => {
     const replacement: RefreshToken = {
       ...refreshToken,
