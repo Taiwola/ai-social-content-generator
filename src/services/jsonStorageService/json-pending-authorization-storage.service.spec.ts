@@ -20,6 +20,8 @@ describe('JsonPendingAuthorizationStorageService', () => {
     code_challenge_method: 'S256',
     created_at: '2026-12-06T12:00:00.000Z',
     expires_at: '2026-12-06T12:10:00.000Z',
+    status: 'pending',
+    decided_at: null,
   };
 
   beforeEach(async () => {

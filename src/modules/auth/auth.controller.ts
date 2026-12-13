@@ -24,7 +24,7 @@ import {
   RevokeRefreshTokenDto,
   TokenRequestDto,
 } from './dto/create-auth.dto';
-import { UpdateAuthDto } from './dto/update-auth.dto';
+import type { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthGuard } from './guard/auth.guard';
 import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
 import type { Response } from 'express';

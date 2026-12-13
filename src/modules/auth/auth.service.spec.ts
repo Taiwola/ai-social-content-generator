@@ -53,7 +53,15 @@ describe('AuthService', () => {
         },
         {
           provide: OAuthClientService,
-          useValue: {},
+          useValue: {
+            findOne: jest.fn().mockImplementation(({ client_id }) =>
+              Promise.resolve({
+                client_id,
+                client_type: 'public',
+                is_active: true,
+              }),
+            ),
+          },
         },
         AuthService,
       ],
@@ -77,10 +85,18 @@ describe('AuthService', () => {
       service.generateCodeVerifier(),
     ];
     const requests = verifiers.map((verifier, index) => ({
+      id: `pending-${index}`,
       client_id: `client-${index}`,
       user_id: `user-${index}`,
+      redirect_uri: `https://client-${index}.example/callback`,
+      scope: ['read'],
+      state: `state-${index}`,
       code_challenge: service.generateCodeChallenge(verifier),
       code_challenge_method: 'S256',
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      status: 'approved' as const,
+      decided_at: new Date().toISOString(),
     }));
 
     const authorizations = await Promise.all(
@@ -113,33 +129,58 @@ describe('AuthService', () => {
 
     await Promise.all(
       authorizations.map((authorization, index) =>
-        service.redeemAuthorizationCode(authorization.code, verifiers[index]),
+        service.redeemAuthorizationCode(
+          authorization.code,
+          verifiers[index],
+          requests[index].client_id,
+          requests[index].redirect_uri,
+        ),
       ),
     );
 
     await expect(
-      service.redeemAuthorizationCode(authorizations[0].code, verifiers[0]),
+      service.redeemAuthorizationCode(
+        authorizations[0].code,
+        verifiers[0],
+        requests[0].client_id,
+        requests[0].redirect_uri,
+      ),
     ).rejects.toThrow('already used');
   });
 
   it('does not consume an authorization code when the verifier is wrong', async () => {
     const verifier = service.generateCodeVerifier();
     const authorization = await service.createAuthorizationCode({
+      id: 'pending-123',
       client_id: 'client',
       user_id: 'user',
+      redirect_uri: 'https://client.example/callback',
+      scope: ['read'],
+      state: 'request-state',
       code_challenge: service.generateCodeChallenge(verifier),
       code_challenge_method: 'S256',
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+      status: 'approved',
+      decided_at: new Date().toISOString(),
     });
 
     await expect(
       service.redeemAuthorizationCode(
         authorization.code,
         service.generateCodeVerifier(),
+        'client',
+        'https://client.example/callback',
       ),
     ).rejects.toThrow('Invalid code verifier');
 
     await expect(
-      service.redeemAuthorizationCode(authorization.code, verifier),
+      service.redeemAuthorizationCode(
+        authorization.code,
+        verifier,
+        'client',
+        'https://client.example/callback',
+      ),
     ).resolves.toMatchObject({ client_id: 'client', user_id: 'user' });
   });
 
@@ -148,12 +189,20 @@ describe('AuthService', () => {
 
     await expect(
       service.createAuthorizationCode({
+        id: 'pending-invalid-storage',
         client_id: 'client',
         user_id: 'user',
+        redirect_uri: 'https://client.example/callback',
+        scope: ['read'],
+        state: 'request-state',
         code_challenge: service.generateCodeChallenge(
           service.generateCodeVerifier(),
         ),
         code_challenge_method: 'S256',
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+        status: 'approved',
+        decided_at: new Date().toISOString(),
       }),
     ).rejects.toThrow('invalid format');
   });
@@ -246,7 +295,14 @@ describe('AuthService refresh-token rotation race', () => {
         },
         {
           provide: OAuthClientService,
-          useValue: {},
+          useValue: {
+            findOne: jest.fn().mockResolvedValue({
+              client_id: 'client-123',
+              client_name: 'Example',
+              client_type: 'public',
+              is_active: true,
+            }),
+          },
         },
         AuthService,
       ],
@@ -308,18 +364,17 @@ describe('AuthService refresh-token rotation race', () => {
       revoked_at: new Date().toISOString(),
       replaced_by: null,
     };
-    findRefreshTokenByHash
-      .mockResolvedValueOnce(manuallyRevokedToken)
-      .mockResolvedValueOnce(manuallyRevokedToken);
+    findRefreshTokenByHash.mockResolvedValueOnce(manuallyRevokedToken);
 
     await expect(
       service.rotateRefreshToken(
         'client-123',
         'raw-refresh-token',
       ),
-    ).rejects.toThrow('Failed to rotate refresh token');
+    ).rejects.toThrow('Refresh token has been revoked');
 
-    expect(rotateRefreshToken).toHaveBeenCalledTimes(1);
+    expect(findRefreshTokenByHash).toHaveBeenCalledTimes(1);
+    expect(rotateRefreshToken).not.toHaveBeenCalled();
     expect(revokeTokenFamily).not.toHaveBeenCalled();
   });
 
@@ -742,7 +797,6 @@ describe('AuthService token exchange', () => {
         verifier,
         publicClient.client_id,
         publicClient.redirect_uris[0],
-        'authorization_code',
       ),
     ).resolves.toMatchObject({
       client_id: publicClient.client_id,
@@ -754,19 +808,20 @@ describe('AuthService token exchange', () => {
     });
   });
 
-  it('rejects unsupported grant types before looking up or consuming a code', async () => {
+  it('rejects authorization codes that are not stored', async () => {
     await expect(
       service.redeemAuthorizationCode(
         'C'.repeat(43),
         'v'.repeat(43),
         publicClient.client_id,
         publicClient.redirect_uris[0],
-        'client_credentials',
       ),
-    ).rejects.toThrow('Unsupported grant_type');
+    ).rejects.toThrow('Authorization code is invalid, expired, or already used');
 
-    expect(findClient).not.toHaveBeenCalled();
-    expect(updateAuthorizationCodes).not.toHaveBeenCalled();
+    expect(findClient).toHaveBeenCalledWith({
+      client_id: publicClient.client_id,
+    });
+    expect(updateAuthorizationCodes).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -786,7 +841,6 @@ describe('AuthService token exchange', () => {
         'v'.repeat(43),
         publicClient.client_id,
         publicClient.redirect_uris[0],
-        'authorization_code',
       ),
     ).rejects.toThrow(message);
 
@@ -811,6 +865,127 @@ describe('AuthService token exchange', () => {
       }),
     ).rejects.toThrow('Only public clients are supported');
   });
+
+
+  describe('AuthService refresh-token revocation', () => {
+    let service: AuthService;
+    let module: TestingModule;
+    let revokeRefreshToken: jest.Mock;
+    let findClient: jest.Mock;
+
+    beforeEach(async () => {
+      revokeRefreshToken = jest.fn().mockResolvedValue(true);
+
+      findClient = jest.fn().mockResolvedValue({
+        client_id: 'client-123',
+        client_type: 'public',
+        is_active: true,
+      });
+
+      module = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          {
+            provide: AUTHORIZATION_CODE_STORAGE,
+            useValue: {},
+          },
+          {
+            provide: ACCESS_TOKEN_STORAGE,
+            useValue: {},
+          },
+          {
+            provide: PENDING_AUTHORIZATION_STORAGE,
+            useValue: {},
+          },
+          {
+            provide: REFRESH_TOKEN_STORAGE,
+            useValue: { revokeRefreshToken },
+          },
+          {
+            provide: OAuthClientService,
+            useValue: { findOne: findClient },
+          },
+        ],
+      }).compile();
+
+      service = module.get<AuthService>(AuthService);
+    });
+
+    afterEach(async () => {
+      await module.close();
+    });
+
+
+    it('should revoke a refresh token using its hash and client ID', async () => {
+      const rawToken = 'raw-refresh-token';
+
+      const expectedHash = createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
+      await expect(
+        service.revokeRefreshToken(rawToken, 'client-123'),
+      ).resolves.toBeUndefined();
+
+      expect(revokeRefreshToken).toHaveBeenCalledWith(
+        expectedHash,
+        'client-123',
+      );
+    });
+
+
+    it('should succeed when the refresh token has already been revoked', async () => {
+      revokeRefreshToken.mockResolvedValue(false);
+
+      await expect(
+        service.revokeRefreshToken('already-revoked-token', 'client-123'),
+      ).resolves.toBeUndefined();
+
+      expect(revokeRefreshToken).toHaveBeenCalledTimes(1);
+    });
+
+
+    it('should reject refresh-token revocation for an unknown client', async () => {
+      findClient.mockResolvedValue(null);
+
+      await expect(
+        service.revokeRefreshToken('raw-refresh-token', 'unknown-client'),
+      ).rejects.toThrow();
+
+      expect(revokeRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('should reject refresh-token revocation for an inactive client', async () => {
+      findClient.mockResolvedValue({
+        client_id: 'client-123',
+        client_type: 'public',
+        is_active: false,
+      });
+
+      await expect(
+        service.revokeRefreshToken('raw-refresh-token', 'client-123'),
+      ).rejects.toThrow();
+
+      expect(revokeRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('should reject refresh-token revocation for a confidential client', async () => {
+      findClient.mockResolvedValue({
+        client_id: 'client-123',
+        client_type: 'confidential',
+        is_active: true,
+      });
+
+      await expect(
+        service.revokeRefreshToken('raw-refresh-token', 'client-123'),
+      ).rejects.toThrow();
+
+      expect(revokeRefreshToken).not.toHaveBeenCalled();
+    });
+
+  });
+
+
 });
 
 function createPendingAuthorization(
