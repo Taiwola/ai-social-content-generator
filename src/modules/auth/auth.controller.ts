@@ -64,10 +64,17 @@ export class AuthController {
         authorizationCode,
       );
 
+      const refreshToken = await this.authService.refreshToken(
+        tokenDto.client_id,
+        authorizationCode.user_id,
+        authorizationCode.scope,
+      )
+
       return {
         access_token: accessToken.access_token,
         token_type: 'Bearer',
         expires_in: 3600,
+        refreshToken: refreshToken.refresh_token,
       };
     }
 
