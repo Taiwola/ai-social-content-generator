@@ -360,7 +360,8 @@ export class AuthService {
       !existingToken ||
       existingToken.client_id !== clientId ||
       existingToken.user_id !== userId ||
-      !Number.isFinite(Date.parse(existingToken.expires_at))
+      !Number.isFinite(Date.parse(existingToken.expires_at)) ||
+      Date.parse(existingToken.expires_at) <= Date.now()
     ) {
       throw new BadRequestException('Invalid or expired refresh token');
     }

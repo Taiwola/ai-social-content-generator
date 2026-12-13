@@ -341,7 +341,7 @@ describe('AuthService refresh-token rotation race', () => {
         'user-123',
         'raw-refresh-token',
       ),
-    ).rejects.toThrow('Failed to rotate refresh token');
+    ).rejects.toThrow('Refresh token reuse detected');
 
     expect(findRefreshTokenByHash).toHaveBeenCalledTimes(2);
     expect(rotateRefreshToken).toHaveBeenCalledTimes(1);
