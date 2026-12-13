@@ -72,7 +72,7 @@ export class AuthController {
   @Post('oauth/revoke') 
   async revokeAccessToken(@Body() revokeDto: RevokeAccessTokenDto) {
     await this.authService.revokeAccessToken(revokeDto.access_token, revokeDto.client_id);
-    return { message: 'Access token revoked successfully' };
+    return
   }
 
 
