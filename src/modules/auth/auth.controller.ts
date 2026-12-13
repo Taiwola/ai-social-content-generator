@@ -11,6 +11,7 @@ import {
   UseGuards,
   Req,
   Res,
+  HttpCode,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
@@ -66,6 +67,7 @@ export class AuthController {
   }
 
 
+  @HttpCode(200)
   @Post('oauth/revoke') 
   async revokeAccessToken(@Body() revokeDto: RevokeAccessTokenDto) {
     await this.authService.revokeAccessToken(revokeDto.access_token, revokeDto.client_id);
