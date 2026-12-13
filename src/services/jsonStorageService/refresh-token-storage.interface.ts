@@ -1,0 +1,11 @@
+import type { RefreshToken } from '../../modules/auth/entities/refresh-token.entity';
+
+export interface RefreshTokenStorage {
+  findRefreshTokenByHash(tokenHash: string): Promise<RefreshToken | null>;
+  updateRefreshTokens<Result>(
+    update: (records: RefreshToken[]) => Result | Promise<Result>,
+  ): Promise<Result>;
+  revokeRefreshToken(tokenHash: string, clientId: string): Promise<boolean>;
+}
+
+export const REFRESH_TOKEN_STORAGE = Symbol('REFRESH_TOKEN_STORAGE');
