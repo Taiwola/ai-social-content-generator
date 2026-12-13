@@ -366,9 +366,13 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired refresh token');
     }
 
-    if (existingToken.revoked_at !== null && existingToken.replaced_by !== null) {
-      // we want to revoke the entire family of tokens if the current token has already been revoked
-      await this.refreshTokenStorage.revokeTokenFamily(existingToken.family_id);
+    if (existingToken.revoked_at !== null) {
+      if (existingToken.replaced_by !== null) {
+        await this.refreshTokenStorage.revokeTokenFamily(
+          existingToken.family_id,
+        );
+      }
+
       throw new BadRequestException('Refresh token has been revoked');
     }
 
