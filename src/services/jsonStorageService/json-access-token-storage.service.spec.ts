@@ -51,6 +51,54 @@ describe('JsonAccessTokenStorageService', () => {
     await expect(readFile(filePath, 'utf8')).resolves.toBe(contents);
   });
 
+  it('revokes an active token for the correct client', async () => {
+    await writeFile(filePath, JSON.stringify([accessToken]), 'utf8');
+
+    await expect(
+      storage.revokeAccessToken(accessToken.token_hash, accessToken.client_id),
+    ).resolves.toBe(true);
+  });
+
+  it('does not revoke a token for the wrong client', async () => {
+    await writeFile(filePath, JSON.stringify([accessToken]), 'utf8');
+
+    await expect(
+      storage.revokeAccessToken(accessToken.token_hash, 'wrong-client'),
+    ).resolves.toBe(false);
+  });
+
+  it('does not revoke an unknown token', async () => {
+    await expect(
+      storage.revokeAccessToken('unknown-hash', accessToken.client_id),
+    ).resolves.toBe(false);
+  });
+
+  it('does not revoke the same token twice', async () => {
+    await writeFile(filePath, JSON.stringify([accessToken]), 'utf8');
+
+    await expect(
+      storage.revokeAccessToken(accessToken.token_hash, accessToken.client_id),
+    ).resolves.toBe(true);
+    await expect(
+      storage.revokeAccessToken(accessToken.token_hash, accessToken.client_id),
+    ).resolves.toBe(false);
+  });
+
+  it('persists revoked_at when revoking a token', async () => {
+    await writeFile(filePath, JSON.stringify([accessToken]), 'utf8');
+
+    await storage.revokeAccessToken(
+      accessToken.token_hash,
+      accessToken.client_id,
+    );
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as AccessToken[];
+    expect(storedTokens[0].revoked_at).not.toBeNull();
+    expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
+  });
+
   it('rejects invalid token dates and revoked_at values', async () => {
     const invalidTokens: Partial<AccessToken>[] = [
       { issued_at: 'not-a-date' },
