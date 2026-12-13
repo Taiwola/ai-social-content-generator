@@ -14,6 +14,7 @@ import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import type { PendingAuthorizationStorage } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import type { PendingAuthorization } from './entities/pending-authorization.entity';
+import type { RefreshTokenStorage } from '@/services/jsonStorageService/refresh-token-storage.interface';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
@@ -28,6 +29,8 @@ export class AuthService {
     private readonly oauthClientService: OAuthClientService,
     @Inject(PENDING_AUTHORIZATION_STORAGE)
     private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
+    @Inject('REFRESH_TOKEN_STORAGE')
+    private readonly refreshTokenStorage: RefreshTokenStorage,
   ) { }
 
   create(createAuthDto: CreateAuthDto) {
@@ -317,6 +320,32 @@ export class AuthService {
   async revokeAccessToken(accessToken: string, clientId: string): Promise<void> {
     const hashValue = this.hashValue(accessToken);
     await this.accessTokenStorage.revokeAccessToken(hashValue, clientId);
+  }
+
+  async refreshToken(
+    clientId: string,
+    userId: string,
+    scopes: string[],
+  ) {
+    const refreshToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
+
+    await this.refreshTokenStorage.updateRefreshTokens((records) => {
+      records.push({
+        id: randomUUID(),
+        family_id: randomUUID(),
+        token_hash: this.hashValue(refreshToken),
+        client_id: clientId,
+        user_id: userId,
+        scope: [...scopes],
+        created_at: new Date().toISOString(),
+        expires_at: expiresAt,
+        revoked_at: null,
+        replaced_by: null,
+      });
+    });
+
+    return { refresh_token: refreshToken, expires_at: expiresAt };
   }
 
   private hashValue(code: string): string {
