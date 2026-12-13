@@ -108,7 +108,7 @@ export class AuthController {
   }
 
   @HttpCode(HttpStatus.OK)
-  @Post('oauth/revoke')
+  @Post('oauth/revoke-refresh')
   async revokeRefreshToken(@Body() revokeDto: RevokeRefreshTokenDto) {
     await this.authService.revokeRefreshToken(revokeDto.refresh_token, revokeDto.client_id);
     return

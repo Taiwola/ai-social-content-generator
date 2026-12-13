@@ -427,7 +427,6 @@ export class AuthService {
     const hashValue = this.hashValue(refreshToken);
  
     await this.refreshTokenStorage.revokeRefreshToken(hashValue, clientId);
-    return;
   }
 
   private hashValue(code: string): string {
