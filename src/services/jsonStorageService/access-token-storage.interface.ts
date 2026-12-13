@@ -5,6 +5,7 @@ export interface AccessTokenStorage {
   updateAccessTokens<Result>(
     update: (records: AccessToken[]) => Result | Promise<Result>,
   ): Promise<Result>;
+  revokeAccessToken(tokenHash: string, clientId: string): Promise<boolean>;
 }
 
 export const ACCESS_TOKEN_STORAGE = Symbol('ACCESS_TOKEN_STORAGE');

@@ -31,6 +31,22 @@ export class JsonAccessTokenStorageService implements AccessTokenStorage {
     });
   }
 
+  async revokeAccessToken(tokenHash: string, clientId: string): Promise<boolean> {
+    return this.withStorageLock(async () => {
+      const records = await this.readAccessTokens();
+      const tokenIndex = records.findIndex((record) => record.token_hash === tokenHash && record.client_id === clientId);
+
+      if (tokenIndex === -1) {
+        return false;
+      }
+      records[tokenIndex].revoked_at = new Date().toISOString();
+
+      await mkdir(dirname(this.filePath), { recursive: true });
+      await writeFile(this.filePath, JSON.stringify(records, null, 2), 'utf8');
+      return true;
+    });
+  }
+
   private async readAccessTokens(): Promise<AccessToken[]> {
     let contents: string;
 
