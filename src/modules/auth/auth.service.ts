@@ -18,6 +18,7 @@ import {
   REFRESH_TOKEN_STORAGE,
 } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import type { RefreshTokenStorage } from '../../services/jsonStorageService/refresh-token-storage.interface';
+import { RefreshToken } from './entities/refresh-token.entity';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
@@ -349,6 +350,47 @@ export class AuthService {
     });
 
     return { refresh_token: refreshToken, expires_at: expiresAt };
+  }
+
+  async rotateRefreshToken(clientId: string, userId: string, refreshToken: string) {
+    const hashValue = this.hashValue(refreshToken);
+    const existingToken = await this.refreshTokenStorage.findRefreshTokenByHash(hashValue);
+
+    if (
+      !existingToken ||
+      existingToken.client_id !== clientId ||
+      existingToken.user_id !== userId ||
+      Date.parse(existingToken.expires_at) <= Date.now()
+    ) {
+      throw new BadRequestException('Invalid or expired refresh token');
+    }
+
+    if (existingToken.revoked_at !== null) {
+      // we want to revoke the entire family of tokens if the current token has already been revoked
+      await this.refreshTokenStorage.revokeTokenFamily(existingToken.family_id);
+      throw new BadRequestException('Refresh token has been revoked');
+    }
+
+    // we want to revoke the existing token and mark it as replaced by the new token
+    const rawToken = randomBytes(32).toString('base64url');
+    const newToken: RefreshToken = {
+      id: randomUUID(),
+      family_id: existingToken.family_id,
+      token_hash: this.hashValue(rawToken),
+      client_id: clientId,
+      user_id: userId,
+      scope: [...existingToken.scope],
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
+      revoked_at: null,
+      replaced_by: null,
+    };
+
+    const rotated = await this.refreshTokenStorage.rotateRefreshToken(hashValue, clientId, newToken);
+    if (!rotated) {
+      throw new BadRequestException('Failed to rotate refresh token');
+    }
+    return { refresh_token: rawToken, expires_at: newToken.expires_at };
   }
 
   private hashValue(code: string): string {
