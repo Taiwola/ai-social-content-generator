@@ -27,11 +27,9 @@ export class OAuthClientController {
     }
 
     if (scopes.some((scope) => !allowedScopes.includes(scope))) {
-      throw new BadRequestException(`Invalid scope(s)(
-                    ${scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}
-                    ) provided`);
+      throw new BadRequestException(`Invalid scope(s)(${scopes.filter((scope) => !allowedScopes.includes(scope)).join(', ')}) provided`);
     }
-    return await this.oauthClientService.create({
+    return this.oauthClientService.create({
       ...createOAuthClientDto,
       client_name: clientName,
       allowed_scopes: scopes,

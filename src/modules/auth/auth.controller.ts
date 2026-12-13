@@ -36,6 +36,13 @@ export class AuthController {
     return this.authService.create(createAuthDto);
   }
 
+  @Post('challenge')
+  generateCodeChallenge(@Body() body: {
+    verifier: string;
+  }) {
+    return this.authService.generateCodeChallenge(body.verifier);
+  }
+
   @Post('oauth/token')
   async tokenExchange(@Body() tokenDto: TokenRequestDto) {
     const authorizationCode = await this.authService.redeemAuthorizationCode(
@@ -121,6 +128,8 @@ export class AuthController {
   generateCodeVerifier() {
     return this.authService.generateCodeVerifier();
   }
+
+
 
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {

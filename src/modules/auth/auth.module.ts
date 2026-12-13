@@ -20,6 +20,9 @@ export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(MockAuthMiddleware)
-      .forRoutes({ path: 'auth/oauth/authorize', method: RequestMethod.GET });
+      .forRoutes({ path: 'auth/oauth/authorize', method: RequestMethod.GET }, {
+        path: 'auth/oauth/authorize/:id/consent',
+        method: RequestMethod.POST,
+      },);
   }
 }
