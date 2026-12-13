@@ -71,6 +71,15 @@ export class RevokeAccessTokenDto {
     client_id!: string;
 }
 
+export class RevokeRefreshTokenDto {
+    @IsNotEmpty()
+    @IsString()
+    refresh_token!: string;
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
+}
+
 
 export class ConsentDecisionDto {
     @IsNotEmpty()

@@ -419,6 +419,25 @@ export class AuthService {
     };
   }
 
+  async revokeRefreshToken(
+    refreshToken: string,
+    clientId: string,
+  ): Promise<void> {
+    await this.validateTokenExchangeClient(clientId);
+    const hashValue = this.hashValue(refreshToken);
+    const existingToken = await this.refreshTokenStorage.findRefreshTokenByHash(hashValue);
+
+    if (!existingToken || existingToken.client_id !== clientId) {
+      throw new BadRequestException('Invalid refresh token or client');
+    }
+
+    if (existingToken.revoked_at !== null) {
+      throw new BadRequestException('Refresh token has already been revoked');
+    }
+    await this.refreshTokenStorage.revokeRefreshToken(hashValue, clientId);
+    return;
+  }
+
   private hashValue(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
