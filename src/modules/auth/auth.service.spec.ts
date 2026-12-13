@@ -964,7 +964,7 @@ describe('AuthService token exchange', () => {
 
       await expect(
         service.revokeRefreshToken('raw-refresh-token', 'client-123'),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Invalid or inactive client');
 
       expect(revokeRefreshToken).not.toHaveBeenCalled();
     });
