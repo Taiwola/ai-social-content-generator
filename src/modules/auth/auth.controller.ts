@@ -65,7 +65,7 @@ export class AuthController {
       );
 
       const refreshToken = await this.authService.refreshToken(
-        tokenDto.client_id,
+        authorizationCode.client_id,
         authorizationCode.user_id,
         authorizationCode.scope,
       )
@@ -100,7 +100,7 @@ export class AuthController {
 
 
   @HttpCode(HttpStatus.OK)
-  @Post('oauth/revoke') 
+  @Post('oauth/revoke')
   async revokeAccessToken(@Body() revokeDto: RevokeAccessTokenDto) {
     await this.authService.revokeAccessToken(revokeDto.access_token, revokeDto.client_id);
     return
