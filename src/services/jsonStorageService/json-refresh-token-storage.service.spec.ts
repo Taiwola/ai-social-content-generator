@@ -11,6 +11,7 @@ describe('JsonRefreshTokenStorageService', () => {
 
   const refreshToken: RefreshToken = {
     id: 'refresh-123',
+    family_id: 'family-123',
     token_hash: 'refresh-token-hash',
     client_id: 'client-123',
     user_id: 'user-123',
@@ -64,12 +65,19 @@ describe('JsonRefreshTokenStorageService', () => {
   });
 
   it('validates required dates and nullable refresh-token fields', async () => {
+    const missingFamilyId: Partial<RefreshToken> = { ...refreshToken };
+    delete missingFamilyId.family_id;
+
     const invalidTokens: unknown[] = [
       { ...refreshToken, created_at: 'not-a-date' },
       { ...refreshToken, expires_at: 'not-a-date' },
       { ...refreshToken, revoked_at: 'not-a-date' },
       { ...refreshToken, revoked_at: 123 },
       { ...refreshToken, replaced_by: 123 },
+      missingFamilyId,
+      { ...refreshToken, family_id: '' },
+      { ...refreshToken, family_id: '   ' },
+      { ...refreshToken, family_id: 123 },
     ];
 
     for (const invalidToken of invalidTokens) {

@@ -91,6 +91,8 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
     const record = value as Partial<RefreshToken>;
     return (
       typeof record.id === 'string' &&
+      typeof record.family_id === 'string' &&
+      record.family_id.trim().length > 0 &&
       typeof record.token_hash === 'string' &&
       typeof record.client_id === 'string' &&
       typeof record.user_id === 'string' &&

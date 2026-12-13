@@ -1,5 +1,6 @@
 export interface RefreshToken {
     id: string;
+    family_id: string;
     token_hash: string;
     client_id: string;
     user_id: string;
