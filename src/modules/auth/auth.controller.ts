@@ -65,6 +65,13 @@ export class AuthController {
   }
 
 
+  @Post('oauth/revoke') 
+  async revokeAccessToken(@Body() body: { access_token: string; client_id: string }) {
+    await this.authService.revokeAccessToken(body.access_token, body.client_id);
+    return { message: 'Access token revoked successfully' };
+  }
+
+
 
   @UseGuards(AuthGuard)
   @Post('oauth/authorize/:id/consent')

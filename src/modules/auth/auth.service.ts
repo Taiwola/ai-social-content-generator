@@ -314,6 +314,11 @@ export class AuthService {
     return { access_token: accessToken, expires_at: expiresAt };
   }
 
+  async revokeAccessToken(accessToken: string, clientId: string): Promise<void> {
+    const hashValue = this.hashValue(accessToken);
+    await this.accessTokenStorage.revokeAccessToken(hashValue, clientId);
+  }
+
   private hashValue(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
