@@ -64,6 +64,56 @@ describe('JsonRefreshTokenStorageService', () => {
     expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
   });
 
+  it('revokes a matching unexpired token and records its replacement', async () => {
+    await writeFile(filePath, JSON.stringify([refreshToken]), 'utf8');
+
+    await expect(
+      storage.RefreshTokenStorage(
+        refreshToken.token_hash,
+        refreshToken.client_id,
+        'replacement-token-id',
+      ),
+    ).resolves.toBe(true);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens[0]).toMatchObject({
+      replaced_by: 'replacement-token-id',
+    });
+    expect(Date.parse(storedTokens[0].revoked_at!)).not.toBeNaN();
+  });
+
+  it.each([
+    ['unknown token', 'unknown-hash', refreshToken.client_id, refreshToken.expires_at],
+    ['wrong client', refreshToken.token_hash, 'wrong-client', refreshToken.expires_at],
+    [
+      'expired token',
+      refreshToken.token_hash,
+      refreshToken.client_id,
+      '2020-01-01T00:00:00.000Z',
+    ],
+  ])(
+    'does not replace a %s',
+    async (_reason, tokenHash, clientId, expiresAt) => {
+      await writeFile(
+        filePath,
+        JSON.stringify([{ ...refreshToken, expires_at: expiresAt }]),
+        'utf8',
+      );
+
+      await expect(
+        storage.RefreshTokenStorage(tokenHash, clientId, 'replacement-id'),
+      ).resolves.toBe(false);
+
+      const storedTokens = JSON.parse(
+        await readFile(filePath, 'utf8'),
+      ) as RefreshToken[];
+      expect(storedTokens[0].revoked_at).toBeNull();
+      expect(storedTokens[0].replaced_by).toBeNull();
+    },
+  );
+
   it('validates required dates and nullable refresh-token fields', async () => {
     const missingFamilyId: Partial<RefreshToken> = { ...refreshToken };
     delete missingFamilyId.family_id;
