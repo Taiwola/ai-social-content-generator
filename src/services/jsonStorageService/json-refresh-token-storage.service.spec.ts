@@ -93,6 +93,48 @@ describe('JsonRefreshTokenStorageService', () => {
     expect(storedTokens[1]).toEqual(replacement);
   });
 
+  it('allows only one concurrent rotation of the same refresh token', async () => {
+    const replacements: RefreshToken[] = [
+      {
+        ...refreshToken,
+        id: 'refresh-456',
+        token_hash: 'replacement-token-hash-1',
+        created_at: new Date().toISOString(),
+      },
+      {
+        ...refreshToken,
+        id: 'refresh-789',
+        token_hash: 'replacement-token-hash-2',
+        created_at: new Date().toISOString(),
+      },
+    ];
+    await writeFile(filePath, JSON.stringify([refreshToken]), 'utf8');
+
+    const results = await Promise.all(
+      replacements.map((replacement) =>
+        storage.rotateRefreshToken(
+          refreshToken.token_hash,
+          refreshToken.client_id,
+          replacement,
+        ),
+      ),
+    );
+
+    expect(results).toHaveLength(2);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.filter((result) => !result)).toHaveLength(1);
+
+    const storedTokens = JSON.parse(
+      await readFile(filePath, 'utf8'),
+    ) as RefreshToken[];
+    expect(storedTokens).toHaveLength(2);
+    expect(
+      replacements.some(
+        (replacement) => replacement.id === storedTokens[0].replaced_by,
+      ),
+    ).toBe(true);
+  });
+
   it.each([
     {
       caseName: 'unknown token',
