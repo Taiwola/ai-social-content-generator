@@ -74,7 +74,7 @@ export class AuthController {
         access_token: accessToken.access_token,
         token_type: 'Bearer',
         expires_in: 3600,
-        refreshToken: refreshToken.refresh_token,
+        refresh_token: refreshToken.refresh_token,
       };
     }
 
