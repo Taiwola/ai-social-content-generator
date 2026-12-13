@@ -41,7 +41,7 @@ describe('GoogleAccountStorage', () => {
       googleAccountId: 'google-123',
       email: 'user@example.com',
       accessToken: 'new-access-token',
-      refreshToken: 'new-refresh-token',
+      refreshToken: 'original-refresh-token',
       expiresAt: new Date(),
       scopes: ['openid', 'email', 'profile'],
     };
@@ -51,11 +51,16 @@ describe('GoogleAccountStorage', () => {
     const updatedAccount = {
       ...account,
       accessToken: 'updated-access-token',
+      refreshToken: 'original-refresh-token',
     };
 
     const result = storage.save(updatedAccount);
 
     expect(result.accessToken).toBe('updated-access-token');
+    expect(result.refreshToken).toBe('original-refresh-token');
+    expect(storage.findByUserId('user-1')?.refreshToken).toBe(
+      'original-refresh-token',
+    );
     expect(storage.findByUserId('user-1')).toEqual(updatedAccount);
   });
 

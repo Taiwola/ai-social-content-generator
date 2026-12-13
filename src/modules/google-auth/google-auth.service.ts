@@ -127,12 +127,15 @@ export class GoogleAuthService {
             throw new Error('Google access token is missing');
         }
 
+        const existingAccount = this.accountStorage.findByUserId(userId);
+
         const account: GoogleAccount = {
             userId,
             googleAccountId,
             email,
             accessToken: tokens.access_token,
-            refreshToken: tokens.refresh_token ?? null,
+            refreshToken:
+                tokens.refresh_token ?? existingAccount?.refreshToken ?? null,
             expiresAt: tokens.expiry_date
                 ? new Date(tokens.expiry_date)
                 : null,
