@@ -98,7 +98,6 @@ export class AuthService {
     verifier: string,
     clientId: string,
     redirectUri: string,
-    grantType: string,
   ): Promise<AuthorizationCode> {
     if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(code)) {
       throw new BadRequestException('Invalid authorization code');
@@ -113,7 +112,7 @@ export class AuthService {
       throw new BadRequestException('Invalid code verifier');
     }
 
-    await this.validateTokenExchangeClient(clientId, grantType);
+    await this.validateTokenExchangeClient(clientId);
 
     return this.authorizationCodeStorage.updateAuthorizationCodes((records) => {
       const codeHash = this.hashValue(code);
@@ -353,6 +352,8 @@ export class AuthService {
   }
 
   async rotateRefreshToken(clientId: string, refreshToken: string) {
+    // check if oauth client is still valid
+    await this.validateTokenExchangeClient(clientId);
     const hashValue = this.hashValue(refreshToken);
     const existingToken = await this.refreshTokenStorage.findRefreshTokenByHash(hashValue);
 
@@ -420,12 +421,7 @@ export class AuthService {
 
   private async validateTokenExchangeClient(
     clientId: string,
-    grantType: string,
   ): Promise<void> {
-    if (grantType !== 'authorization_code') {
-      throw new BadRequestException('Unsupported grant_type');
-    }
-
     const client = await this.oauthClientService.findOne({
       client_id: clientId,
     });
