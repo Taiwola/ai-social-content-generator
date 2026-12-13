@@ -26,6 +26,7 @@ import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
 import type { Response } from 'express';
 import { AccessTokenGuard, type AuthenticatedRequest } from './guard/access-token.guard';
 import { RequireScopes } from './decorator/require-scope.decorator';
+import { ScopesGuard } from './guard/scopes.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -111,7 +112,7 @@ export class AuthController {
   }
 
   @RequireScopes('profile:read')
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, ScopesGuard)
   @Get('oauth/me')
   getAuthenticatedUser(@Req() req: AuthenticatedRequest) {
     return req.auth;

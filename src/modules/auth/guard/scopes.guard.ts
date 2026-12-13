@@ -1,6 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { Observable } from "rxjs";
 import { AuthenticatedRequest } from "./access-token.guard";
 import { REQUIRED_SCOPES_KEY } from "../decorator/require-scope.decorator";
 
