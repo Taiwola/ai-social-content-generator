@@ -14,7 +14,10 @@ import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import type { PendingAuthorizationStorage } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService/pending-authorization-storage.interface';
 import type { PendingAuthorization } from './entities/pending-authorization.entity';
-import type { RefreshTokenStorage } from '@/services/jsonStorageService/refresh-token-storage.interface';
+import {
+  REFRESH_TOKEN_STORAGE,
+} from '../../services/jsonStorageService/refresh-token-storage.interface';
+import type { RefreshTokenStorage } from '../../services/jsonStorageService/refresh-token-storage.interface';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
@@ -29,7 +32,7 @@ export class AuthService {
     private readonly oauthClientService: OAuthClientService,
     @Inject(PENDING_AUTHORIZATION_STORAGE)
     private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
-    @Inject('REFRESH_TOKEN_STORAGE')
+    @Inject(REFRESH_TOKEN_STORAGE)
     private readonly refreshTokenStorage: RefreshTokenStorage,
   ) { }
 
