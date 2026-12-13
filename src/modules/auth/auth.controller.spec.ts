@@ -5,7 +5,6 @@ import { BadRequestException, INestApplication, ValidationPipe } from '@nestjs/c
 import request from 'supertest';
 
 describe('AuthController', () => {
-  let controller: AuthController;
   let app: INestApplication;
   let revokeRefreshToken: jest.Mock;
 
