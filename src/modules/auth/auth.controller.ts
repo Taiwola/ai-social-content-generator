@@ -13,6 +13,7 @@ import {
   Res,
   HttpCode,
   HttpStatus,
+  HttpException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
@@ -48,23 +49,47 @@ export class AuthController {
 
   @Post('oauth/token')
   async tokenExchange(@Body() tokenDto: TokenRequestDto) {
-    const authorizationCode = await this.authService.redeemAuthorizationCode(
-      tokenDto.code,
-      tokenDto.code_verifier,
-      tokenDto.client_id,
-      tokenDto.redirect_uri,
-      tokenDto.grant_type,
-    );
+    if (tokenDto.grant_type === 'authorization_code') {
+      if (!tokenDto.code || !tokenDto.code_verifier || !tokenDto.redirect_uri) {
+        throw new HttpException('Missing required parameters for authorization_code grant type', HttpStatus.BAD_REQUEST);
+      }
 
-    const accessToken = await this.authService.createAccessToken(
-      authorizationCode,
-    );
+      const authorizationCode = await this.authService.redeemAuthorizationCode(
+        tokenDto.code!,
+        tokenDto.code_verifier!,
+        tokenDto.client_id,
+        tokenDto.redirect_uri!,
+        tokenDto.grant_type,
+      );
+      const accessToken = await this.authService.createAccessToken(
+        authorizationCode,
+      );
 
-    return {
-      access_token: accessToken.access_token,
-      token_type: 'Bearer',
-      expires_in: 3600,
-    };
+      return {
+        access_token: accessToken.access_token,
+        token_type: 'Bearer',
+        expires_in: 3600,
+      };
+    }
+
+    if (tokenDto.grant_type === 'refresh_token') {
+      if (!tokenDto.refresh_token) {
+        throw new HttpException('Missing required parameter refresh_token for refresh_token grant type', HttpStatus.BAD_REQUEST);
+      }
+
+      const tokens = await this.authService.rotateRefreshToken(
+        tokenDto.client_id,
+        tokenDto.refresh_token,
+      );
+      return {
+        access_token: tokens.access_token,
+        token_type: 'Bearer',
+        expires_in: 3600,
+        refresh_token: tokens.refresh_token,
+      };
+    }
+
+    throw new HttpException('Invalid grant_type', HttpStatus.BAD_REQUEST);
   }
 
 

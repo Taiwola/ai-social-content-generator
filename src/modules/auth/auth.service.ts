@@ -300,7 +300,7 @@ export class AuthService {
   }
 
   async createAccessToken(
-    authorizationCode: AuthorizationCode,
+    authorizationCode: Pick<AuthorizationCode, 'client_id' | 'user_id' | 'scope'>,
   ): Promise<{ access_token: string; expires_at: string }> {
     const accessToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
@@ -352,14 +352,13 @@ export class AuthService {
     return { refresh_token: refreshToken, expires_at: expiresAt };
   }
 
-  async rotateRefreshToken(clientId: string, userId: string, refreshToken: string) {
+  async rotateRefreshToken(clientId: string, refreshToken: string) {
     const hashValue = this.hashValue(refreshToken);
     const existingToken = await this.refreshTokenStorage.findRefreshTokenByHash(hashValue);
 
     if (
       !existingToken ||
       existingToken.client_id !== clientId ||
-      existingToken.user_id !== userId ||
       !Number.isFinite(Date.parse(existingToken.expires_at)) ||
       Date.parse(existingToken.expires_at) <= Date.now()
     ) {
@@ -379,7 +378,7 @@ export class AuthService {
       family_id: existingToken.family_id,
       token_hash: this.hashValue(rawToken),
       client_id: clientId,
-      user_id: userId,
+      user_id: existingToken.user_id,
       scope: [...existingToken.scope],
       created_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
@@ -406,7 +405,13 @@ export class AuthService {
 
       throw new BadRequestException('Failed to rotate refresh token');
     }
-    return { refresh_token: rawToken, expires_at: newToken.expires_at };
+    const accessToken = await this.createAccessToken(existingToken);
+    return {
+      access_token: accessToken.access_token,
+      expires_at: accessToken.expires_at,
+      refresh_token: rawToken,
+      refresh_token_expires_at: newToken.expires_at,
+    };
   }
 
   private hashValue(code: string): string {

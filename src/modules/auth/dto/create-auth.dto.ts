@@ -1,4 +1,11 @@
-import { Equals, IsIn, IsNotEmpty, IsString, Matches } from 'class-validator';
+import {
+    Equals,
+    IsIn,
+    IsNotEmpty,
+    IsString,
+    Matches,
+    ValidateIf,
+} from 'class-validator';
 
 export class CreateAuthDto { }
 
@@ -78,20 +85,27 @@ export class TokenRequestDto {
     @IsString()
     grant_type!: 'authorization_code' | 'refresh_token';
 
+    @ValidateIf((request: TokenRequestDto) => request.grant_type === 'authorization_code')
     @IsNotEmpty()
     @IsString()
-    code!: string;
+    code?: string;
 
+    @ValidateIf((request: TokenRequestDto) => request.grant_type === 'authorization_code')
     @IsNotEmpty()
     @IsString()
-    redirect_uri!: string;
+    redirect_uri?: string;
 
     @IsNotEmpty()
     @IsString()
     client_id!: string;
 
+    @ValidateIf((request: TokenRequestDto) => request.grant_type === 'authorization_code')
     @IsNotEmpty()
     @IsString()
-    code_verifier!: string;
+    code_verifier?: string;
 
+    @ValidateIf((request: TokenRequestDto) => request.grant_type === 'refresh_token')
+    @IsNotEmpty()
+    @IsString()
+    refresh_token?: string;
 }

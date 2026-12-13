@@ -265,7 +265,6 @@ describe('AuthService refresh-token rotation race', () => {
 
     const result = await service.rotateRefreshToken(
       'client-123',
-      'user-123',
       'raw-refresh-token',
     );
 
@@ -295,7 +294,6 @@ describe('AuthService refresh-token rotation race', () => {
     await expect(
       service.rotateRefreshToken(
         'client-123',
-        'user-123',
         'raw-refresh-token',
       ),
     ).rejects.toThrow('Refresh token has been revoked');
@@ -317,7 +315,6 @@ describe('AuthService refresh-token rotation race', () => {
     await expect(
       service.rotateRefreshToken(
         'client-123',
-        'user-123',
         'raw-refresh-token',
       ),
     ).rejects.toThrow('Failed to rotate refresh token');
@@ -338,7 +335,6 @@ describe('AuthService refresh-token rotation race', () => {
     await expect(
       service.rotateRefreshToken(
         'client-123',
-        'user-123',
         'raw-refresh-token',
       ),
     ).rejects.toThrow('Refresh token reuse detected');
@@ -356,7 +352,6 @@ describe('AuthService refresh-token rotation race', () => {
     await expect(
       service.rotateRefreshToken(
         'client-123',
-        'user-123',
         'raw-refresh-token',
       ),
     ).rejects.toThrow('Failed to rotate refresh token');
