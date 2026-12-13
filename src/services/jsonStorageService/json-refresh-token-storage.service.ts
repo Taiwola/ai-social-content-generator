@@ -52,7 +52,7 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
     });
   }
 
-  async RefreshTokenStorage(
+  async rotateRefreshToken(
     tokenHash: string,
     clientId: string,
     replacedBy: string | null,

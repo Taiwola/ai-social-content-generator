@@ -68,7 +68,7 @@ describe('JsonRefreshTokenStorageService', () => {
     await writeFile(filePath, JSON.stringify([refreshToken]), 'utf8');
 
     await expect(
-      storage.RefreshTokenStorage(
+      storage.rotateRefreshToken(
         refreshToken.token_hash,
         refreshToken.client_id,
         'replacement-token-id',
@@ -103,7 +103,7 @@ describe('JsonRefreshTokenStorageService', () => {
       );
 
       await expect(
-        storage.RefreshTokenStorage(tokenHash, clientId, 'replacement-id'),
+        storage.rotateRefreshToken(tokenHash, clientId, 'replacement-id'),
       ).resolves.toBe(false);
 
       const storedTokens = JSON.parse(
