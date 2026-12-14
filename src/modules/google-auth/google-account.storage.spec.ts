@@ -1,3 +1,6 @@
+import { GoogleAccountStorage } from './google-account.storage';
+import type { GoogleAccount } from './entities/google.entity';
+
 jest.mock('@nestjs/typeorm', () => ({
   InjectRepository: () => () => undefined,
 }));
@@ -17,8 +20,7 @@ jest.mock('typeorm', () => ({
   },
 }));
 
-import { GoogleAccountStorage } from './google-account.storage';
-import type { GoogleAccount } from './entities/google.entity';
+
 
 describe('GoogleAccountStorage', () => {
   let storage: GoogleAccountStorage;

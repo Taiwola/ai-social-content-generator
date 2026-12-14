@@ -5,11 +5,14 @@ import { DataSource, Repository } from 'typeorm';
 import { GoogleAccountStorage } from './google-account.storage';
 import { GoogleAccountEntity } from './entities/google.entity';
 import { ConflictException } from '@nestjs/common';
+import { GoogleAuthService } from './google-auth.service';
+import { GoogleTokenEncryptionService } from './google-token-encryption.service';
 
 describe('GoogleAccountStorage Integration', () => {
     let storage: GoogleAccountStorage;
     let dataSource: DataSource;
     let testModule: TestingModule;
+    let googleAuthService: GoogleAuthService;
 
     beforeAll(async () => {
         testModule = await Test.createTestingModule({
@@ -26,11 +29,14 @@ describe('GoogleAccountStorage Integration', () => {
                 }),
                 TypeOrmModule.forFeature([GoogleAccountEntity]),
             ],
-            providers: [GoogleAccountStorage],
+            providers: [GoogleAccountStorage, GoogleAuthService,
+                GoogleTokenEncryptionService,
+            ],
         }).compile();
 
         storage = testModule.get(GoogleAccountStorage);
         dataSource = testModule.get(DataSource);
+        googleAuthService = testModule.get(GoogleAuthService);
     });
 
     afterAll(async () => {
@@ -110,5 +116,39 @@ describe('GoogleAccountStorage Integration', () => {
             expect(rejected.reason).toBeInstanceOf(ConflictException);
             expect(rejected.reason.getStatus()).toBe(409);
         }
+    });
+
+    it('should disconnect a Google account and delete it from PostgreSQL', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-disconnect',
+            email: 'disconnect@example.com',
+            accessToken: googleAuthService['tokenEncryption'].encrypt(
+                'test-access-token',
+            ),
+            refreshToken: googleAuthService['tokenEncryption'].encrypt(
+                'test-refresh-token',
+            ),
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        const revokeTokenSpy = jest
+            .spyOn(googleAuthService['oauth2Client'] as any, 'revokeToken')
+            .mockResolvedValue({} as any);
+
+        await googleAuthService.disconnectGoogleAccount('integration-user-1');
+
+        expect(revokeTokenSpy).toHaveBeenCalledWith('test-refresh-token');
+
+        expect(
+            await repository.findOne({
+                where: { userId: 'integration-user-1' },
+            }),
+        ).toBeNull();
+
+        revokeTokenSpy.mockRestore();
     });
 });
