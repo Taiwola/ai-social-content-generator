@@ -153,4 +153,50 @@ describe('GoogleAccountStorage', () => {
       'This user already has a linked Google account',
     );
   });
+
+
+  it('should reject concurrent attempts to link the same Google account to different users', async () => {
+    const { QueryFailedError } = jest.requireMock('typeorm');
+
+    let saveAttempts = 0;
+
+    const repository = {
+      findOne: jest.fn().mockResolvedValue(null),
+      save: jest.fn(async (account: GoogleAccount) => {
+        saveAttempts++;
+
+        if (saveAttempts === 2) {
+          throw new QueryFailedError({ code: '23505' });
+        }
+
+        return account;
+      }),
+      delete: jest.fn(),
+    };
+
+    const concurrentStorage = new GoogleAccountStorage(
+      repository as unknown as ConstructorParameters<typeof GoogleAccountStorage>[0],
+    );
+
+    const results = await Promise.allSettled([
+      concurrentStorage.save(createAccount('user-1')),
+      concurrentStorage.save(createAccount('user-2')),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+
+    const rejectedResult = results.find(
+      (result) => result.status === 'rejected',
+    );
+
+    expect(rejectedResult).toMatchObject({
+      reason: {
+        status: 409,
+        message: 'This Google account or user is already linked',
+      },
+    });
+
+    expect(repository.save).toHaveBeenCalledTimes(2);
+  });
 });

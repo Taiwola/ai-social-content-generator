@@ -20,7 +20,7 @@ export class GoogleAccountStorage {
             existingAccount &&
             existingAccount.userId !== account.userId
         ) {
-            throw new Error(
+            throw new ConflictException(
                 'This Google account is already linked to another user',
             );
         }
@@ -31,7 +31,7 @@ export class GoogleAccountStorage {
             userAccount &&
             userAccount.googleAccountId !== account.googleAccountId
         ) {
-            throw new Error(
+            throw new ConflictException(
                 'This user already has a linked Google account',
             );
         }
