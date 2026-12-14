@@ -2,10 +2,19 @@ jest.mock('@nestjs/typeorm', () => ({
   InjectRepository: () => () => undefined,
 }));
 
+
 jest.mock('typeorm', () => ({
   Entity: () => (target: Function) => target,
   PrimaryColumn: () => () => undefined,
   Column: () => () => undefined,
+  QueryFailedError: class QueryFailedError extends Error {
+    driverError: { code: string };
+
+    constructor(driverError: { code: string }) {
+      super('Database query failed');
+      this.driverError = driverError;
+    }
+  },
 }));
 
 import { GoogleAccountStorage } from './google-account.storage';
