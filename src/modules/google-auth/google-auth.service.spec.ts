@@ -3,6 +3,50 @@ import { GoogleAuthService } from './google-auth.service';
 import { GoogleAccountStorage } from './google-account.storage';
 import { GoogleTokenEncryptionService } from './google-token-encryption.service';
 
+jest.mock('./google-account.storage', () => ({
+  GoogleAccountStorage: class {
+    private readonly accounts = new Map<
+      string,
+      {
+        userId: string;
+        googleAccountId: string;
+        email: string;
+        accessToken: string;
+        refreshToken: string | null;
+        expiresAt: Date | null;
+        scopes: string[];
+      }
+    >();
+
+    async save(account: {
+      userId: string;
+      googleAccountId: string;
+      email: string;
+      accessToken: string;
+      refreshToken: string | null;
+      expiresAt: Date | null;
+      scopes: string[];
+    }) {
+      this.accounts.set(account.userId, account);
+      return account;
+    }
+
+    async findByUserId(userId: string) {
+      return this.accounts.get(userId);
+    }
+
+    async findByGoogleAccountId(googleAccountId: string) {
+      return [...this.accounts.values()].find(
+        (account) => account.googleAccountId === googleAccountId,
+      );
+    }
+
+    async deleteByUserId(userId: string) {
+      return this.accounts.delete(userId);
+    }
+  },
+}));
+
 describe('GoogleAuthService', () => {
   let service: GoogleAuthService;
   let accountStorage: GoogleAccountStorage;
@@ -38,25 +82,30 @@ describe('GoogleAuthService', () => {
       scope: 'openid email profile',
     };
 
-    const result = service.saveGoogleAccount(
+    const result = await service.saveGoogleAccount(
       'user-1',
       'google-123',
       'user@example.com',
       tokens,
     );
 
-    const refreshToken = (await result).refreshToken;
+    const refreshToken = result.refreshToken;
     expect(
       refreshToken ? service['tokenEncryption'].decrypt(refreshToken) : null,
     ).toBe('original-refresh-token');
-    expect(accountStorage.findByUserId('user-1')).toEqual(result);
+    expect(await accountStorage.findByUserId('user-1')).toEqual(result);
   });
 
   it('preserves the existing refresh token when Google does not return a new one', async () => {
-    service.saveGoogleAccount('user-1', 'google-123', 'user@example.com', {
-      access_token: 'original-access-token',
-      refresh_token: 'original-refresh-token',
-    });
+    await service.saveGoogleAccount(
+      'user-1',
+      'google-123',
+      'user@example.com',
+      {
+        access_token: 'original-access-token',
+        refresh_token: 'original-refresh-token',
+      },
+    );
 
     const updatedAccount = service.saveGoogleAccount(
       'user-1',
@@ -77,7 +126,7 @@ describe('GoogleAuthService', () => {
 
 
   it('should preserve the existing refresh token when Google does not return a new one', async () => {
-    service.saveGoogleAccount(
+    await service.saveGoogleAccount(
       'user-1',
       'google-123',
       'user@example.com',
@@ -122,8 +171,8 @@ describe('GoogleAuthService', () => {
   });
 
 
-  it('should reject saving a Google account without an access token', () => {
-    expect(() =>
+  it('should reject saving a Google account without an access token', async () => {
+    await expect(
       service.saveGoogleAccount(
         'user-1',
         'google-123',
@@ -132,7 +181,7 @@ describe('GoogleAuthService', () => {
           refresh_token: 'refresh-token',
         },
       ),
-    ).toThrow('Google access token is missing');
+    ).rejects.toThrow('Google access token is missing');
   });
 
 

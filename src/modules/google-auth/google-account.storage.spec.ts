@@ -1,8 +1,19 @@
+jest.mock('@nestjs/typeorm', () => ({
+  InjectRepository: () => () => undefined,
+}));
+
+jest.mock('typeorm', () => ({
+  Entity: () => (target: Function) => target,
+  PrimaryColumn: () => () => undefined,
+  Column: () => () => undefined,
+}));
+
 import { GoogleAccountStorage } from './google-account.storage';
-import { GoogleAccount } from './entities/google.entity';
+import type { GoogleAccount } from './entities/google.entity';
 
 describe('GoogleAccountStorage', () => {
   let storage: GoogleAccountStorage;
+  let accounts: Map<string, GoogleAccount>;
 
   const createAccount = (userId: string): GoogleAccount => ({
     userId,
@@ -15,10 +26,34 @@ describe('GoogleAccountStorage', () => {
   });
 
   beforeEach(() => {
-    return storage = new GoogleAccountStorage(new Map() as any);
+    accounts = new Map();
+    const repository = {
+      findOne: async ({ where }: { where: Partial<GoogleAccount> }) => {
+        if (where.userId !== undefined) {
+          return accounts.get(where.userId) ?? null;
+        }
+
+        return (
+          [...accounts.values()].find(
+            (account) => account.googleAccountId === where.googleAccountId,
+          ) ?? null
+        );
+      },
+      save: async (account: GoogleAccount) => {
+        accounts.set(account.userId, account);
+        return account;
+      },
+      delete: async ({ userId }: { userId: string }) => ({
+        affected: accounts.delete(userId) ? 1 : 0,
+      }),
+    };
+
+    storage = new GoogleAccountStorage(
+      repository as ConstructorParameters<typeof GoogleAccountStorage>[0],
+    );
   });
 
-  it('should save a Google account', () => {
+  it('should save a Google account', async () => {
     const account: GoogleAccount = {
       userId: 'user-1',
       googleAccountId: 'google-123',
@@ -29,10 +64,10 @@ describe('GoogleAccountStorage', () => {
       scopes: ['openid', 'email', 'profile'],
     };
 
-    const result = storage.save(account);
+    const result = await storage.save(account);
 
     expect(result).toEqual(account);
-    expect(storage.findByUserId('user-1')).toEqual(account);
+    expect(await storage.findByUserId('user-1')).toEqual(account);
   });
 
   it('should allow the same Google account to be linked again to the same user', async () => {
@@ -46,7 +81,7 @@ describe('GoogleAccountStorage', () => {
       scopes: ['openid', 'email', 'profile'],
     };
 
-    storage.save(account);
+    await storage.save(account);
 
     const updatedAccount = {
       ...account,
@@ -54,17 +89,17 @@ describe('GoogleAccountStorage', () => {
       refreshToken: 'original-refresh-token',
     };
 
-    const result = storage.save(updatedAccount);
+    const result = await storage.save(updatedAccount);
 
-    expect((await result).accessToken).toBe('updated-access-token');
-    expect((await result).refreshToken).toBe('original-refresh-token');
+    expect(result.accessToken).toBe('updated-access-token');
+    expect(result.refreshToken).toBe('original-refresh-token');
     expect((await storage.findByUserId('user-1'))?.refreshToken).toBe(
       'original-refresh-token',
     );
-    expect(storage.findByUserId('user-1')).toEqual(updatedAccount);
+    expect(await storage.findByUserId('user-1')).toEqual(updatedAccount);
   });
 
-  it('should reject linking a Google account to another user', () => {
+  it('should reject linking a Google account to another user', async () => {
     const account: GoogleAccount = {
       userId: 'user-1',
       googleAccountId: 'google-123',
@@ -75,39 +110,38 @@ describe('GoogleAccountStorage', () => {
       scopes: ['openid', 'email', 'profile'],
     };
 
-    storage.save(account);
+    await storage.save(account);
 
     const duplicateAccount = {
       ...account,
       userId: 'user-2',
     };
 
-    expect(() => storage.save(duplicateAccount)).toThrow(
+    await expect(storage.save(duplicateAccount)).rejects.toThrow(
       'This Google account is already linked to another user',
     );
   });
 
-  it('should reject linking a different Google account to the same user', () => {
-  const account: GoogleAccount = {
-    userId: 'user-1',
-    googleAccountId: 'google-123',
-    email: 'user@example.com',
-    accessToken: 'access-token',
-    refreshToken: 'refresh-token',
-    expiresAt: new Date(),
-    scopes: ['openid', 'email', 'profile'],
-  };
+  it('should reject linking a different Google account to the same user', async () => {
+    const account: GoogleAccount = {
+      userId: 'user-1',
+      googleAccountId: 'google-123',
+      email: 'user@example.com',
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+      expiresAt: new Date(),
+      scopes: ['openid', 'email', 'profile'],
+    };
 
-  storage.save(account);
+    await storage.save(account);
 
-  const anotherAccount = {
-    ...account,
-    googleAccountId: 'google-456',
-  };
+    const anotherAccount = {
+      ...account,
+      googleAccountId: 'google-456',
+    };
 
-  expect(() => storage.save(anotherAccount)).toThrow(
-    'This user already has a linked Google account',
-  );
-});
-
+    await expect(storage.save(anotherAccount)).rejects.toThrow(
+      'This user already has a linked Google account',
+    );
+  });
 });
