@@ -15,7 +15,7 @@ describe('GoogleAccountStorage', () => {
   });
 
   beforeEach(() => {
-    storage = new GoogleAccountStorage();
+    return storage = new GoogleAccountStorage(new Map() as any);
   });
 
   it('should save a Google account', () => {
@@ -35,7 +35,7 @@ describe('GoogleAccountStorage', () => {
     expect(storage.findByUserId('user-1')).toEqual(account);
   });
 
-  it('should allow the same Google account to be linked again to the same user', () => {
+  it('should allow the same Google account to be linked again to the same user', async () => {
     const account: GoogleAccount = {
       userId: 'user-1',
       googleAccountId: 'google-123',
@@ -56,9 +56,9 @@ describe('GoogleAccountStorage', () => {
 
     const result = storage.save(updatedAccount);
 
-    expect(result.accessToken).toBe('updated-access-token');
-    expect(result.refreshToken).toBe('original-refresh-token');
-    expect(storage.findByUserId('user-1')?.refreshToken).toBe(
+    expect((await result).accessToken).toBe('updated-access-token');
+    expect((await result).refreshToken).toBe('original-refresh-token');
+    expect((await storage.findByUserId('user-1'))?.refreshToken).toBe(
       'original-refresh-token',
     );
     expect(storage.findByUserId('user-1')).toEqual(updatedAccount);

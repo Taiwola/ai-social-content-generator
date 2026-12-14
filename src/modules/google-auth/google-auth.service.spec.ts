@@ -30,7 +30,7 @@ describe('GoogleAuthService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should save a Google account with its refresh token', () => {
+  it('should save a Google account with its refresh token', async () => {
     const tokens = {
       access_token: 'access-token',
       refresh_token: 'original-refresh-token',
@@ -45,15 +45,14 @@ describe('GoogleAuthService', () => {
       tokens,
     );
 
+    const refreshToken = (await result).refreshToken;
     expect(
-      result.refreshToken
-        ? service['tokenEncryption'].decrypt(result.refreshToken)
-        : null,
+      refreshToken ? service['tokenEncryption'].decrypt(refreshToken) : null,
     ).toBe('original-refresh-token');
     expect(accountStorage.findByUserId('user-1')).toEqual(result);
   });
 
-  it('preserves the existing refresh token when Google does not return a new one', () => {
+  it('preserves the existing refresh token when Google does not return a new one', async () => {
     service.saveGoogleAccount('user-1', 'google-123', 'user@example.com', {
       access_token: 'original-access-token',
       refresh_token: 'original-refresh-token',
@@ -67,17 +66,17 @@ describe('GoogleAuthService', () => {
     );
 
     expect(
-      updatedAccount.refreshToken
-        ? service['tokenEncryption'].decrypt(updatedAccount.refreshToken)
+      (await updatedAccount).refreshToken
+        ? service['tokenEncryption'].decrypt((await updatedAccount).refreshToken!)
         : null,
     ).toBe('original-refresh-token');
-    expect(accountStorage.findByUserId('user-1')?.refreshToken).toBe(
+    expect((await accountStorage.findByUserId('user-1'))?.refreshToken).toBe(
       'original-refresh-token',
     );
   });
 
 
-  it('should preserve the existing refresh token when Google does not return a new one', () => {
+  it('should preserve the existing refresh token when Google does not return a new one', async () => {
     service.saveGoogleAccount(
       'user-1',
       'google-123',
@@ -90,7 +89,7 @@ describe('GoogleAuthService', () => {
       },
     );
 
-    const updatedAccount = service.saveGoogleAccount(
+    const updatedAccount = await service.saveGoogleAccount(
       'user-1',
       'google-123',
       'user@example.com',
@@ -105,7 +104,7 @@ describe('GoogleAuthService', () => {
     expect(updatedAccount.accessToken).toBe('new-access-token');
   });
 
-  it('should convert Google token expiry into a Date', () => {
+  it('should convert Google token expiry into a Date', async () => {
     const expiryDate = Date.now() + 3600000;
 
     const result = service.saveGoogleAccount(
@@ -119,7 +118,7 @@ describe('GoogleAuthService', () => {
       },
     );
 
-    expect(result.expiresAt).toEqual(new Date(expiryDate));
+    expect((await result).expiresAt).toEqual(new Date(expiryDate));
   });
 
 
@@ -137,7 +136,7 @@ describe('GoogleAuthService', () => {
   });
 
 
-  it('should convert Google scopes into an array', () => {
+  it('should convert Google scopes into an array', async () => {
     const result = service.saveGoogleAccount(
       'user-1',
       'google-123',
@@ -148,7 +147,7 @@ describe('GoogleAuthService', () => {
       },
     );
 
-    expect(result.scopes).toEqual([
+    expect((await result).scopes).toEqual([
       'openid',
       'email',
       'profile',
@@ -183,13 +182,13 @@ describe('GoogleAuthService', () => {
 
     beforeEach(() => {
       jest.spyOn(service, 'getDecryptedRefreshToken')
-        .mockReturnValue(refreshToken);
+        .mockResolvedValue(refreshToken);
 
       jest.spyOn(service, 'getLinkedGoogleAccount')
-        .mockReturnValue(linkedAccount);
+        .mockResolvedValue(linkedAccount);
 
       jest.spyOn(service, 'saveGoogleAccount')
-        .mockReturnValue(linkedAccount);
+        .mockResolvedValue(linkedAccount);
 
       const oauth2Client = (service as any).oauth2Client;
 
@@ -293,7 +292,7 @@ describe('GoogleAuthService', () => {
 
     beforeEach(() => {
       jest.spyOn(service, 'getLinkedGoogleAccount')
-        .mockReturnValue(linkedAccount);
+        .mockResolvedValue(linkedAccount);
 
       decryptSpy = jest.spyOn(
         (service as any).tokenEncryption,
@@ -335,7 +334,7 @@ describe('GoogleAuthService', () => {
 
     it('should reject when the user has no linked Google account', async () => {
       jest.spyOn(service, 'getLinkedGoogleAccount')
-        .mockReturnValue(undefined);
+        .mockResolvedValue(undefined);
 
       await expect(
         service.disconnectGoogleAccount(userId),

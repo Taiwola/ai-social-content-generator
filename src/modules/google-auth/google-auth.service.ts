@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { google } from 'googleapis';
 import { CodeChallengeMethod } from 'google-auth-library';
@@ -114,12 +114,12 @@ export class GoogleAuthService {
         });
     }
 
-    getLinkedGoogleAccount(userId: string) {
+    async getLinkedGoogleAccount(userId: string): Promise<GoogleAccount | undefined> {
         return this.accountStorage.findByUserId(userId);
     }
 
-    getDecryptedRefreshToken(userId: string): string {
-        const account = this.getLinkedGoogleAccount(userId);
+    async getDecryptedRefreshToken(userId: string): Promise<string> {
+        const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
             throw new Error('No Google account is linked to this user');
@@ -134,7 +134,7 @@ export class GoogleAuthService {
 
 
     async refreshGoogleAccessToken(userId: string) {
-        const refreshToken = this.getDecryptedRefreshToken(userId);
+        const refreshToken = await this.getDecryptedRefreshToken(userId);
 
         this.oauth2Client.setCredentials({
             refresh_token: refreshToken,
@@ -146,13 +146,13 @@ export class GoogleAuthService {
             throw new Error('Google did not return a new access token');
         }
 
-        const account = this.getLinkedGoogleAccount(userId);
+        const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
             throw new Error('No Google account is linked to this user');
         }
 
-        this.saveGoogleAccount(
+        await this.saveGoogleAccount(
             userId,
             account.googleAccountId,
             account.email,
@@ -170,7 +170,7 @@ export class GoogleAuthService {
 
 
 
-    saveGoogleAccount(
+    async saveGoogleAccount(
         userId: string,
         googleAccountId: string,
         email: string,
@@ -180,12 +180,12 @@ export class GoogleAuthService {
             expiry_date?: number | null;
             scope?: string | null;
         },
-    ): GoogleAccount {
+    ): Promise<GoogleAccount> {
         if (!tokens.access_token) {
             throw new Error('Google access token is missing');
         }
 
-        const existingAccount = this.accountStorage.findByUserId(userId);
+        const existingAccount = await this.accountStorage.findByUserId(userId);
 
         const account: GoogleAccount = {
             userId,
@@ -206,7 +206,7 @@ export class GoogleAuthService {
 
 
     async disconnectGoogleAccount(userId: string) {
-        const account = this.getLinkedGoogleAccount(userId);
+        const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
             throw new Error('No Google account is linked to this user');

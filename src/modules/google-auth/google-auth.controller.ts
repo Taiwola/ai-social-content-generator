@@ -71,7 +71,7 @@ export class GoogleAuthController {
             tokens.access_token,
         );
 
-        const savedAccount = this.googleAuthService.saveGoogleAccount(
+        const savedAccount = await this.googleAuthService.saveGoogleAccount(
             stateResult.userId,
             googleAccountId,
             googleIdentity.email!,

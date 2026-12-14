@@ -1,53 +1,64 @@
+
 import { Injectable } from '@nestjs/common';
-import { GoogleAccount } from './entities/google.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { GoogleAccount, GoogleAccountEntity } from './entities/google.entity';
 
 @Injectable()
 export class GoogleAccountStorage {
-    private readonly accounts = new Map<string, GoogleAccount>();
+  constructor(
+    @InjectRepository(GoogleAccountEntity)
+    private readonly repository: Repository<GoogleAccountEntity>,
+  ) {}
 
-    save(account: GoogleAccount): GoogleAccount {
-        const existingAccount = this.findByGoogleAccountId(
-            account.googleAccountId,
-        );
-        if (
-            existingAccount &&
-            existingAccount.userId !== account.userId
-        ) {
-            throw new Error(
-                'This Google account is already linked to another user',
-            );
-        }
+  async save(account: GoogleAccount): Promise<GoogleAccount> {
+    const existingAccount = await this.findByGoogleAccountId(
+      account.googleAccountId,
+    );
 
-        const userAccount = this.findByUserId(account.userId);
-
-        if (
-            userAccount &&
-            userAccount.googleAccountId !== account.googleAccountId
-        ) {
-            throw new Error(
-                'This user already has a linked Google account',
-            );
-        }
-
-
-        this.accounts.set(account.userId, account);
-        return account;
+    if (
+      existingAccount &&
+      existingAccount.userId !== account.userId
+    ) {
+      throw new Error(
+        'This Google account is already linked to another user',
+      );
     }
 
-    findByUserId(userId: string): GoogleAccount | undefined {
-        return this.accounts.get(userId);
+    const userAccount = await this.findByUserId(account.userId);
+
+    if (
+      userAccount &&
+      userAccount.googleAccountId !== account.googleAccountId
+    ) {
+      throw new Error(
+        'This user already has a linked Google account',
+      );
     }
 
-    findByGoogleAccountId(
-        googleAccountId: string,
-    ): GoogleAccount | undefined {
-        return [...this.accounts.values()].find(
-            (account) => account.googleAccountId === googleAccountId,
-        );
-    }
+    return this.repository.save(account);
+  }
 
+  async findByUserId(
+    userId: string,
+  ): Promise<GoogleAccount | undefined> {
+    return (
+      (await this.repository.findOne({ where: { userId } })) ??
+      undefined
+    );
+  }
 
-    deleteByUserId(userId: string) {
-        return this.accounts.delete(userId);
-    }
+  async findByGoogleAccountId(
+    googleAccountId: string,
+  ): Promise<GoogleAccount | undefined> {
+    return (
+      (await this.repository.findOne({ where: { googleAccountId } })) ??
+      undefined
+    );
+  }
+
+  async deleteByUserId(userId: string): Promise<boolean> {
+    const result = await this.repository.delete({ userId });
+    return (result.affected ?? 0) > 0;
+  }
 }
