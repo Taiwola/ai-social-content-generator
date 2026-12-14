@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, Query, Req, Res } from '@nestjs/common';
 import { GoogleAuthService } from './google-auth.service';
 import type { Response, Request } from 'express';
 import type { RequestWithMockUser } from '../auth/middleware/mock-auth.middleware';
@@ -85,5 +85,17 @@ export class GoogleAuthController {
                 email: savedAccount.email,
             },
         };
+    }
+
+
+    @Get('google/refresh')
+    async refreshGoogleToken(@Req() req: RequestWithMockUser) {
+        return this.googleAuthService.refreshGoogleAccessToken(req.user!.id);
+    }
+
+
+    @Delete('google/disconnect')
+    async disconnectGoogle(@Req() req: RequestWithMockUser) {
+        return this.googleAuthService.disconnectGoogleAccount(req.user!.id);
     }
 }

@@ -27,7 +27,9 @@ export class AuthModule implements NestModule {
         {
           path: 'auth/google',
           method: RequestMethod.GET,
-        }
+        },
+        { path: 'auth/google/refresh', method: RequestMethod.GET },
+        { path: 'auth/google/disconnect', method: RequestMethod.DELETE },
       );
   }
 }

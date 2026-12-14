@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GoogleAuthService } from './google-auth.service';
 import { GoogleAccountStorage } from './google-account.storage';
+import { GoogleTokenEncryptionService } from './google-token-encryption.service';
 
 describe('GoogleAuthService', () => {
   let service: GoogleAuthService;
@@ -8,7 +9,17 @@ describe('GoogleAuthService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [GoogleAuthService, GoogleAccountStorage],
+      providers: [
+        GoogleAuthService,
+        GoogleAccountStorage,
+        {
+          provide: GoogleTokenEncryptionService,
+          useValue: {
+            encrypt: (value: string) => value,
+            decrypt: (value: string) => value,
+          },
+        },
+      ],
     }).compile();
 
     service = module.get<GoogleAuthService>(GoogleAuthService);
@@ -34,7 +45,11 @@ describe('GoogleAuthService', () => {
       tokens,
     );
 
-    expect(result.refreshToken).toBe('original-refresh-token');
+    expect(
+      result.refreshToken
+        ? service['tokenEncryption'].decrypt(result.refreshToken)
+        : null,
+    ).toBe('original-refresh-token');
     expect(accountStorage.findByUserId('user-1')).toEqual(result);
   });
 
@@ -51,7 +66,11 @@ describe('GoogleAuthService', () => {
       { access_token: 'updated-access-token' },
     );
 
-    expect(updatedAccount.refreshToken).toBe('original-refresh-token');
+    expect(
+      updatedAccount.refreshToken
+        ? service['tokenEncryption'].decrypt(updatedAccount.refreshToken)
+        : null,
+    ).toBe('original-refresh-token');
     expect(accountStorage.findByUserId('user-1')?.refreshToken).toBe(
       'original-refresh-token',
     );
@@ -134,5 +153,208 @@ describe('GoogleAuthService', () => {
       'email',
       'profile',
     ]);
+  });
+
+
+  describe('refreshGoogleAccessToken', () => {
+    const userId = 'user-123';
+    const refreshToken = 'decrypted-refresh-token';
+
+    const linkedAccount = {
+      userId,
+      googleAccountId: 'google-123',
+      email: 'user@example.com',
+      accessToken: 'old-encrypted-access-token',
+      refreshToken: 'old-encrypted-refresh-token',
+      expiresAt: new Date(),
+      scopes: ['openid', 'email', 'profile'],
+    };
+
+    const credentials = {
+      access_token: 'new-access-token',
+      refresh_token: 'new-refresh-token',
+      expiry_date: Date.now() + 3600000,
+      scope: 'openid email profile',
+      token_type: 'Bearer',
+    };
+
+    let refreshAccessTokenSpy: jest.SpyInstance;
+    let setCredentialsSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.spyOn(service, 'getDecryptedRefreshToken')
+        .mockReturnValue(refreshToken);
+
+      jest.spyOn(service, 'getLinkedGoogleAccount')
+        .mockReturnValue(linkedAccount);
+
+      jest.spyOn(service, 'saveGoogleAccount')
+        .mockReturnValue(linkedAccount);
+
+      const oauth2Client = (service as any).oauth2Client;
+
+      setCredentialsSpy = jest.spyOn(oauth2Client, 'setCredentials');
+
+      refreshAccessTokenSpy = jest.spyOn(oauth2Client, 'refreshAccessToken');
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('should use the decrypted refresh token to request new credentials', async () => {
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials,
+      });
+
+      await service.refreshGoogleAccessToken(userId);
+
+      expect(service.getDecryptedRefreshToken).toHaveBeenCalledWith(userId);
+
+      expect(setCredentialsSpy).toHaveBeenCalledWith({
+        refresh_token: refreshToken,
+      });
+
+      expect(refreshAccessTokenSpy).toHaveBeenCalled();
+    });
+
+    it('should return safe metadata after successfully refreshing the access token', async () => {
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials,
+      });
+
+      const result = await service.refreshGoogleAccessToken(userId);
+
+      expect(result).toEqual({
+        message: 'Google access token refreshed successfully',
+        expiresAt: new Date(credentials.expiry_date),
+      });
+
+      expect(result).not.toHaveProperty('access_token');
+      expect(result).not.toHaveProperty('refresh_token');
+    });
+
+    it('should save the refreshed credentials for the linked account', async () => {
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials,
+      });
+
+      await service.refreshGoogleAccessToken(userId);
+
+      expect(service.saveGoogleAccount).toHaveBeenCalledWith(
+        userId,
+        linkedAccount.googleAccountId,
+        linkedAccount.email,
+        credentials,
+      );
+    });
+
+    it('should reject when the user has no available refresh token', async () => {
+      jest.spyOn(service, 'getDecryptedRefreshToken')
+        .mockImplementation(() => {
+          throw new Error('Google refresh token is unavailable');
+        });
+
+      await expect(
+        service.refreshGoogleAccessToken(userId),
+      ).rejects.toThrow('Google refresh token is unavailable');
+
+      expect(refreshAccessTokenSpy).not.toHaveBeenCalled();
+    });
+
+    it('should reject when Google fails to refresh the access token', async () => {
+      refreshAccessTokenSpy.mockRejectedValue(
+        new Error('Google refresh request failed'),
+      );
+
+      await expect(
+        service.refreshGoogleAccessToken(userId),
+      ).rejects.toThrow('Google refresh request failed');
+    });
+  });
+
+
+  describe('disconnectGoogleAccount', () => {
+    const userId = 'user-123';
+
+    const linkedAccount = {
+      userId,
+      googleAccountId: 'google-123',
+      email: 'user@example.com',
+      accessToken: 'encrypted-access-token',
+      refreshToken: 'encrypted-refresh-token',
+      expiresAt: new Date(),
+      scopes: ['openid', 'email', 'profile'],
+    };
+
+    let revokeTokenSpy: jest.SpyInstance;
+    let decryptSpy: jest.SpyInstance;
+    let deleteAccountSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.spyOn(service, 'getLinkedGoogleAccount')
+        .mockReturnValue(linkedAccount);
+
+      decryptSpy = jest.spyOn(
+        (service as any).tokenEncryption,
+        'decrypt',
+      ).mockReturnValue('decrypted-refresh-token');
+
+      revokeTokenSpy = jest.spyOn(
+        (service as any).oauth2Client,
+        'revokeToken',
+      ).mockResolvedValue({} as any);
+
+      deleteAccountSpy = jest.spyOn(
+        (service as any).accountStorage,
+        'deleteByUserId',
+      ).mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('should revoke the Google refresh token successfully', async () => {
+      await service.disconnectGoogleAccount(userId);
+
+      expect(decryptSpy).toHaveBeenCalledWith(
+        linkedAccount.refreshToken,
+      );
+
+      expect(revokeTokenSpy).toHaveBeenCalledWith(
+        'decrypted-refresh-token',
+      );
+    });
+
+    it('should delete the local account after successful revocation', async () => {
+      await service.disconnectGoogleAccount(userId);
+
+      expect(deleteAccountSpy).toHaveBeenCalledWith(userId);
+    });
+
+    it('should reject when the user has no linked Google account', async () => {
+      jest.spyOn(service, 'getLinkedGoogleAccount')
+        .mockReturnValue(undefined);
+
+      await expect(
+        service.disconnectGoogleAccount(userId),
+      ).rejects.toThrow('No Google account is linked to this user');
+
+      expect(revokeTokenSpy).not.toHaveBeenCalled();
+      expect(deleteAccountSpy).not.toHaveBeenCalled();
+    });
+
+    it('should preserve the local account if Google token revocation fails', async () => {
+      revokeTokenSpy.mockRejectedValue(
+        new Error('Google token revocation failed'),
+      );
+
+      await expect(
+        service.disconnectGoogleAccount(userId),
+      ).rejects.toThrow('Google token revocation failed');
+
+      expect(deleteAccountSpy).not.toHaveBeenCalled();
+    });
   });
 });

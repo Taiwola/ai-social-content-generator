@@ -29,7 +29,7 @@ export class GoogleAccountStorage {
             );
         }
 
-        
+
         this.accounts.set(account.userId, account);
         return account;
     }
@@ -44,5 +44,10 @@ export class GoogleAccountStorage {
         return [...this.accounts.values()].find(
             (account) => account.googleAccountId === googleAccountId,
         );
+    }
+
+
+    deleteByUserId(userId: string) {
+        return this.accounts.delete(userId);
     }
 }

@@ -4,11 +4,13 @@ import { google } from 'googleapis';
 import { CodeChallengeMethod } from 'google-auth-library';
 import { GoogleAccountStorage } from './google-account.storage';
 import { GoogleAccount } from './entities/google.entity';
+import { GoogleTokenEncryptionService } from './google-token-encryption.service';
 
 @Injectable()
 export class GoogleAuthService {
     constructor(
         private readonly accountStorage: GoogleAccountStorage,
+        private readonly tokenEncryption: GoogleTokenEncryptionService,
     ) { }
 
     private readonly pendingStates = new Map<
@@ -112,6 +114,62 @@ export class GoogleAuthService {
         });
     }
 
+    getLinkedGoogleAccount(userId: string) {
+        return this.accountStorage.findByUserId(userId);
+    }
+
+    getDecryptedRefreshToken(userId: string): string {
+        const account = this.getLinkedGoogleAccount(userId);
+
+        if (!account) {
+            throw new Error('No Google account is linked to this user');
+        }
+
+        if (!account.refreshToken) {
+            throw new Error('Google refresh token is unavailable');
+        }
+
+        return this.tokenEncryption.decrypt(account.refreshToken);
+    }
+
+
+    async refreshGoogleAccessToken(userId: string) {
+        const refreshToken = this.getDecryptedRefreshToken(userId);
+
+        this.oauth2Client.setCredentials({
+            refresh_token: refreshToken,
+        });
+
+        const { credentials } = await this.oauth2Client.refreshAccessToken();
+
+        if (!credentials.access_token) {
+            throw new Error('Google did not return a new access token');
+        }
+
+        const account = this.getLinkedGoogleAccount(userId);
+
+        if (!account) {
+            throw new Error('No Google account is linked to this user');
+        }
+
+        this.saveGoogleAccount(
+            userId,
+            account.googleAccountId,
+            account.email,
+            credentials,
+        );
+
+        return {
+            message: 'Google access token refreshed successfully',
+            expiresAt: credentials.expiry_date
+                ? new Date(credentials.expiry_date)
+                : null,
+        };
+    }
+
+
+
+
     saveGoogleAccount(
         userId: string,
         googleAccountId: string,
@@ -133,9 +191,10 @@ export class GoogleAuthService {
             userId,
             googleAccountId,
             email,
-            accessToken: tokens.access_token,
-            refreshToken:
-                tokens.refresh_token ?? existingAccount?.refreshToken ?? null,
+            accessToken: this.tokenEncryption.encrypt(tokens.access_token),
+            refreshToken: tokens.refresh_token
+                ? this.tokenEncryption.encrypt(tokens.refresh_token)
+                : existingAccount?.refreshToken ?? null,
             expiresAt: tokens.expiry_date
                 ? new Date(tokens.expiry_date)
                 : null,
@@ -143,6 +202,27 @@ export class GoogleAuthService {
         };
 
         return this.accountStorage.save(account);
+    }
+
+
+    async disconnectGoogleAccount(userId: string) {
+        const account = this.getLinkedGoogleAccount(userId);
+
+        if (!account) {
+            throw new Error('No Google account is linked to this user');
+        }
+
+        const token = account.refreshToken
+            ? this.tokenEncryption.decrypt(account.refreshToken)
+            : this.tokenEncryption.decrypt(account.accessToken);
+
+        await this.oauth2Client.revokeToken(token);
+
+        this.accountStorage.deleteByUserId(userId);
+
+        return {
+            message: 'Google account disconnected successfully',
+        };
     }
 
     private generateCodeChallenge(verifier: string): string {
