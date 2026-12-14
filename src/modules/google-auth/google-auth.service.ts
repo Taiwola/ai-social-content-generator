@@ -35,7 +35,6 @@ export class GoogleAuthService {
         });
     }
 
-
     generateState(userId: string): { state: string; codeVerifier: string } {
         const state = randomBytes(32).toString('hex');
         const codeVerifier = randomBytes(32).toString('base64url');
@@ -78,7 +77,6 @@ export class GoogleAuthService {
 
         return this.generateAuthUrl(state, codeChallenge);
     }
-
 
     async exchangeCode(
         code: string,
@@ -132,7 +130,6 @@ export class GoogleAuthService {
         return this.tokenEncryption.decrypt(account.refreshToken);
     }
 
-
     async refreshGoogleAccessToken(userId: string) {
         const refreshToken = await this.getDecryptedRefreshToken(userId);
 
@@ -166,9 +163,6 @@ export class GoogleAuthService {
                 : null,
         };
     }
-
-
-
 
     async saveGoogleAccount(
         userId: string,
@@ -204,7 +198,6 @@ export class GoogleAuthService {
         return this.accountStorage.save(account);
     }
 
-
     async disconnectGoogleAccount(userId: string) {
         const account = await this.getLinkedGoogleAccount(userId);
 
@@ -218,7 +211,7 @@ export class GoogleAuthService {
 
         await this.oauth2Client.revokeToken(token);
 
-        this.accountStorage.deleteByUserId(userId);
+       await this.accountStorage.deleteByUserId(userId);
 
         return {
             message: 'Google account disconnected successfully',
