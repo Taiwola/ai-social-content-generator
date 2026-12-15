@@ -217,4 +217,145 @@ describe('GoogleAccountStorage Integration', () => {
 
         revokeTokenSpy.mockRestore();
     });
+
+
+    it('should persist refreshed Google credentials in PostgreSQL', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-refresh',
+            email: 'refresh@example.com',
+            accessToken: googleAuthService['tokenEncryption'].encrypt(
+                'old-access-token',
+            ),
+            refreshToken: googleAuthService['tokenEncryption'].encrypt(
+                'existing-refresh-token',
+            ),
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        const oauth2Client = (googleAuthService as any).oauth2Client;
+
+        jest.spyOn(oauth2Client, 'refreshAccessToken').mockResolvedValue({
+            credentials: {
+                access_token: 'new-access-token',
+                expiry_date: Date.now() + 3600000,
+                scope: 'openid email profile',
+            },
+        });
+
+        const result =
+            await googleAuthService.refreshGoogleAccessToken('integration-user-1');
+
+        const savedAccount = await repository.findOne({
+            where: { userId: 'integration-user-1' },
+        });
+
+        expect(result.message).toBe(
+            'Google access token refreshed successfully',
+        );
+
+        expect(savedAccount).not.toBeNull();
+
+        expect(
+            googleAuthService['tokenEncryption'].decrypt(savedAccount!.accessToken),
+        ).toBe('new-access-token');
+
+        expect(
+            googleAuthService['tokenEncryption'].decrypt(savedAccount!.refreshToken!),
+        ).toBe('existing-refresh-token');
+
+        expect(savedAccount!.scopes).toEqual([
+            'openid',
+            'email',
+            'profile',
+        ]);
+
+        jest.restoreAllMocks();
+    });
+
+    it('should preserve existing credentials when Google refresh fails', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        const originalAccessToken = 'old-access-token';
+        const originalRefreshToken = 'existing-refresh-token';
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-refresh-failure',
+            email: 'refresh-failure@example.com',
+            accessToken: googleAuthService['tokenEncryption'].encrypt(
+                originalAccessToken,
+            ),
+            refreshToken: googleAuthService['tokenEncryption'].encrypt(
+                originalRefreshToken,
+            ),
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        const oauth2Client = (googleAuthService as any).oauth2Client;
+
+        jest
+            .spyOn(oauth2Client, 'refreshAccessToken')
+            .mockRejectedValue(new Error('Google refresh failed'));
+
+        await expect(
+            googleAuthService.refreshGoogleAccessToken('integration-user-1'),
+        ).rejects.toThrow('Google refresh failed');
+
+        const savedAccount = await repository.findOne({
+            where: { userId: 'integration-user-1' },
+        });
+
+        expect(savedAccount).not.toBeNull();
+
+        expect(
+            googleAuthService['tokenEncryption'].decrypt(savedAccount!.accessToken),
+        ).toBe(originalAccessToken);
+
+        expect(
+            googleAuthService['tokenEncryption'].decrypt(savedAccount!.refreshToken!),
+        ).toBe(originalRefreshToken);
+
+        jest.restoreAllMocks();
+    });
+
+    it('should reject refresh when no refresh token exists', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-no-refresh-token',
+            email: 'no-refresh@example.com',
+            accessToken: googleAuthService['tokenEncryption'].encrypt(
+                'existing-access-token',
+            ),
+            refreshToken: null,
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        await expect(
+            googleAuthService.refreshGoogleAccessToken('integration-user-1'),
+        ).rejects.toThrow('Google refresh token is unavailable');
+
+        const savedAccount = await repository.findOne({
+            where: { userId: 'integration-user-1' },
+        });
+
+        expect(savedAccount).not.toBeNull();
+
+        expect(
+            googleAuthService['tokenEncryption'].decrypt(savedAccount!.accessToken),
+        ).toBe('existing-access-token');
+    });
+
+    it('should reject refresh when no Google account is linked', async () => {
+        await expect(
+            googleAuthService.refreshGoogleAccessToken('integration-user-1'),
+        ).rejects.toThrow('No Google account is linked to this user');
+    });
 });

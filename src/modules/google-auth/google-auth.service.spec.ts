@@ -96,35 +96,6 @@ describe('GoogleAuthService', () => {
     expect(await accountStorage.findByUserId('user-1')).toEqual(result);
   });
 
-  it('preserves the existing refresh token when Google does not return a new one', async () => {
-    await service.saveGoogleAccount(
-      'user-1',
-      'google-123',
-      'user@example.com',
-      {
-        access_token: 'original-access-token',
-        refresh_token: 'original-refresh-token',
-      },
-    );
-
-    const updatedAccount = service.saveGoogleAccount(
-      'user-1',
-      'google-123',
-      'user@example.com',
-      { access_token: 'updated-access-token' },
-    );
-
-    expect(
-      (await updatedAccount).refreshToken
-        ? service['tokenEncryption'].decrypt((await updatedAccount).refreshToken!)
-        : null,
-    ).toBe('original-refresh-token');
-    expect((await accountStorage.findByUserId('user-1'))?.refreshToken).toBe(
-      'original-refresh-token',
-    );
-  });
-
-
   it('should preserve the existing refresh token when Google does not return a new one', async () => {
     await service.saveGoogleAccount(
       'user-1',
