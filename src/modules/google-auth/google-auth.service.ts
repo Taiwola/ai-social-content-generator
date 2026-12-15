@@ -18,14 +18,18 @@ export class GoogleAuthService {
         { expiresAt: number; codeVerifier: string, userId: string; }
     >();
 
-    private readonly oauth2Client = new google.auth.OAuth2(
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_CLIENT_SECRET,
-        process.env.GOOGLE_CALLBACK_URL,
-    )
+
+    private createOAuth2Client() {
+        return new google.auth.OAuth2(
+            process.env.GOOGLE_CLIENT_ID,
+            process.env.GOOGLE_CLIENT_SECRET,
+            process.env.GOOGLE_CALLBACK_URL,
+        );
+    }
 
     generateAuthUrl(state: string, codeChallenge: string): string {
-        return this.oauth2Client.generateAuthUrl({
+        const oauth2Client = this.createOAuth2Client();
+        return oauth2Client.generateAuthUrl({
             access_type: 'offline',
             scope: ['openid', 'email', 'profile'],
             state,
@@ -82,7 +86,8 @@ export class GoogleAuthService {
         code: string,
         codeVerifier: string,
     ) {
-        const { tokens } = await this.oauth2Client.getToken({
+        const oauth2Client = this.createOAuth2Client();
+        const { tokens } = await oauth2Client.getToken({
             code,
             codeVerifier,
         });
@@ -91,12 +96,13 @@ export class GoogleAuthService {
     }
 
     async getGoogleUser(accessToken: string) {
-        this.oauth2Client.setCredentials({
+        const oauth2Client = this.createOAuth2Client();
+        oauth2Client.setCredentials({
             access_token: accessToken,
         });
 
         const oauth2 = google.oauth2({
-            auth: this.oauth2Client,
+            auth: oauth2Client,
             version: 'v2',
         });
 
@@ -106,7 +112,8 @@ export class GoogleAuthService {
     }
 
     async verifyIdToken(idToken: string) {
-        return this.oauth2Client.verifyIdToken({
+        const oauth2Client = this.createOAuth2Client();
+        return oauth2Client.verifyIdToken({
             idToken,
             audience: process.env.GOOGLE_CLIENT_ID,
         });
@@ -131,13 +138,14 @@ export class GoogleAuthService {
     }
 
     async refreshGoogleAccessToken(userId: string) {
+        const oauth2Client = this.createOAuth2Client();
         const refreshToken = await this.getDecryptedRefreshToken(userId);
 
-        this.oauth2Client.setCredentials({
+        oauth2Client.setCredentials({
             refresh_token: refreshToken,
         });
 
-        const { credentials } = await this.oauth2Client.refreshAccessToken();
+        const { credentials } = await oauth2Client.refreshAccessToken();
 
         if (!credentials.access_token) {
             throw new Error('Google did not return a new access token');
@@ -199,6 +207,7 @@ export class GoogleAuthService {
     }
 
     async disconnectGoogleAccount(userId: string) {
+        const oauth2Client = this.createOAuth2Client();
         const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
@@ -209,9 +218,9 @@ export class GoogleAuthService {
             ? this.tokenEncryption.decrypt(account.refreshToken)
             : this.tokenEncryption.decrypt(account.accessToken);
 
-        await this.oauth2Client.revokeToken(token);
+        await oauth2Client.revokeToken(token);
 
-       await this.accountStorage.deleteByUserId(userId);
+        await this.accountStorage.deleteByUserId(userId);
 
         return {
             message: 'Google account disconnected successfully',

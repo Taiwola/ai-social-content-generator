@@ -48,6 +48,7 @@ describe('GoogleAccountStorage Integration', () => {
 
         await repository.delete({ userId: 'integration-user-1' });
         await repository.delete({ userId: 'integration-user-2' });
+        jest.restoreAllMocks();
     });
 
     it('should enforce the unique Google account ID constraint in PostgreSQL', async () => {
@@ -135,13 +136,17 @@ describe('GoogleAccountStorage Integration', () => {
             scopes: ['openid', 'email'],
         });
 
-        const revokeTokenSpy = jest
-            .spyOn(googleAuthService['oauth2Client'] as any, 'revokeToken')
-            .mockResolvedValue({} as any);
+        const oauth2Client = {
+            revokeToken: jest.fn().mockResolvedValue({}),
+        };
+
+        jest
+            .spyOn(googleAuthService as any, 'createOAuth2Client')
+            .mockReturnValue(oauth2Client);
 
         await googleAuthService.disconnectGoogleAccount('integration-user-1');
 
-        expect(revokeTokenSpy).toHaveBeenCalledWith('test-refresh-token');
+        expect(oauth2Client.revokeToken).toHaveBeenCalledWith('test-refresh-token');
 
         expect(
             await repository.findOne({
@@ -149,7 +154,7 @@ describe('GoogleAccountStorage Integration', () => {
             }),
         ).toBeNull();
 
-        revokeTokenSpy.mockRestore();
+        oauth2Client.revokeToken.mockRestore();
     });
 
     it('should preserve the Google account if token revocation fails', async () => {
@@ -236,15 +241,20 @@ describe('GoogleAccountStorage Integration', () => {
             scopes: ['openid', 'email'],
         });
 
-        const oauth2Client = (googleAuthService as any).oauth2Client;
+        const oauth2Client = {
+            setCredentials: jest.fn(),
+            refreshAccessToken: jest.fn().mockResolvedValue({
+                credentials: {
+                    access_token: 'new-access-token',
+                    expiry_date: Date.now() + 3600000,
+                    scope: 'openid email profile',
+                },
+            }),
+        };
 
-        jest.spyOn(oauth2Client, 'refreshAccessToken').mockResolvedValue({
-            credentials: {
-                access_token: 'new-access-token',
-                expiry_date: Date.now() + 3600000,
-                scope: 'openid email profile',
-            },
-        });
+        jest
+            .spyOn(googleAuthService as any, 'createOAuth2Client')
+            .mockReturnValue(oauth2Client);
 
         const result =
             await googleAuthService.refreshGoogleAccessToken('integration-user-1');
@@ -296,11 +306,16 @@ describe('GoogleAccountStorage Integration', () => {
             scopes: ['openid', 'email'],
         });
 
-        const oauth2Client = (googleAuthService as any).oauth2Client;
+        const oauth2Client = {
+            setCredentials: jest.fn(),
+            refreshAccessToken: jest.fn().mockRejectedValue(
+                new Error('Google refresh failed'),
+            ),
+        };
 
         jest
-            .spyOn(oauth2Client, 'refreshAccessToken')
-            .mockRejectedValue(new Error('Google refresh failed'));
+            .spyOn(googleAuthService as any, 'createOAuth2Client')
+            .mockReturnValue(oauth2Client);
 
         await expect(
             googleAuthService.refreshGoogleAccessToken('integration-user-1'),

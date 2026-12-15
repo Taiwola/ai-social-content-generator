@@ -210,11 +210,17 @@ describe('GoogleAuthService', () => {
       jest.spyOn(service, 'saveGoogleAccount')
         .mockResolvedValue(linkedAccount);
 
-      const oauth2Client = (service as any).oauth2Client;
+      const oauth2Client = {
+        setCredentials: jest.fn(),
+        refreshAccessToken: jest.fn(),
+      };
 
-      setCredentialsSpy = jest.spyOn(oauth2Client, 'setCredentials');
+      jest
+        .spyOn(service as any, 'createOAuth2Client')
+        .mockReturnValue(oauth2Client);
 
-      refreshAccessTokenSpy = jest.spyOn(oauth2Client, 'refreshAccessToken');
+      setCredentialsSpy = oauth2Client.setCredentials as any;
+      refreshAccessTokenSpy = oauth2Client.refreshAccessToken as any;
     });
 
     afterEach(() => {
@@ -319,10 +325,15 @@ describe('GoogleAuthService', () => {
         'decrypt',
       ).mockReturnValue('decrypted-refresh-token');
 
-      revokeTokenSpy = jest.spyOn(
-        (service as any).oauth2Client,
-        'revokeToken',
-      ).mockResolvedValue({} as any);
+      const oauth2Client = {
+        revokeToken: jest.fn().mockResolvedValue({}),
+      };
+
+      jest
+        .spyOn(service as any, 'createOAuth2Client')
+        .mockReturnValue(oauth2Client);
+
+      revokeTokenSpy = oauth2Client.revokeToken as any;
 
       deleteAccountSpy = jest.spyOn(
         (service as any).accountStorage,
