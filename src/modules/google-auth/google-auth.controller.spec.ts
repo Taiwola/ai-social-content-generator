@@ -13,6 +13,7 @@ describe('GoogleAuthController', () => {
     exchangeCode: jest.Mock;
     verifyIdToken: jest.Mock;
     saveGoogleAccount: jest.Mock;
+    refreshGoogleAccessToken: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -21,6 +22,7 @@ describe('GoogleAuthController', () => {
       exchangeCode: jest.fn(),
       verifyIdToken: jest.fn(),
       saveGoogleAccount: jest.fn(),
+      refreshGoogleAccessToken: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -34,6 +36,23 @@ describe('GoogleAuthController', () => {
     }).compile();
 
     controller = module.get<GoogleAuthController>(GoogleAuthController);
+  });
+
+  it('should refresh the Google access token for the authenticated user', async () => {
+    const refreshResult = {
+      message: 'Google access token refreshed successfully',
+      expiresAt: new Date('2026-12-15T17:00:00.000Z'),
+    };
+    googleAuthService.refreshGoogleAccessToken.mockResolvedValue(refreshResult);
+
+    const result = await controller.refreshGoogleToken({
+      user: { id: 'user-123' },
+    } as any);
+
+    expect(googleAuthService.refreshGoogleAccessToken).toHaveBeenCalledWith(
+      'user-123',
+    );
+    expect(result).toEqual(refreshResult);
   });
 
   it('should be defined', () => {
