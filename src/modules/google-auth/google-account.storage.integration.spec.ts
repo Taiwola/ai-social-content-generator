@@ -7,6 +7,7 @@ import { GoogleAccountEntity } from './entities/google.entity';
 import { ConflictException } from '@nestjs/common';
 import { GoogleAuthService } from './google-auth.service';
 import { GoogleTokenEncryptionService } from './google-token-encryption.service';
+import { RedisService } from '../../services/redis/redis.service';
 
 describe('GoogleAccountStorage Integration', () => {
     let storage: GoogleAccountStorage;
@@ -31,6 +32,16 @@ describe('GoogleAccountStorage Integration', () => {
             ],
             providers: [GoogleAccountStorage, GoogleAuthService,
                 GoogleTokenEncryptionService,
+                {
+                    provide: RedisService,
+                    useValue: {
+                        set: jest.fn(),
+                        get: jest.fn(),
+                        delete: jest.fn(),
+                        exists: jest.fn(),
+                        getAndDelete: jest.fn(),
+                    },
+                },
             ],
         }).compile();
 
