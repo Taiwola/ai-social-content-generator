@@ -40,4 +40,41 @@ describe('GoogleAuthController', () => {
       controller.googleCallback('authorization-code', undefined as any),
     ).rejects.toThrow('OAuth state is missing');
   });
+
+
+  it('should reject an invalid OAuth state before exchanging the code', async () => {
+    const validateState = jest.fn().mockResolvedValue({
+      valid: false,
+    });
+
+    const exchangeCode = jest.fn();
+
+    (controller as any).googleAuthService.validateState = validateState;
+    (controller as any).googleAuthService.exchangeCode = exchangeCode;
+
+    await expect(
+      controller.googleCallback('authorization-code', 'invalid-state'),
+    ).rejects.toThrow('Invalid or expired OAuth state');
+
+    expect(validateState).toHaveBeenCalledWith('invalid-state');
+    expect(exchangeCode).not.toHaveBeenCalled();
+  });
+
+  it('should reject an invalid OAuth state before exchanging the code', async () => {
+    const validateState = jest.fn().mockResolvedValue({
+      valid: false,
+    });
+
+    const exchangeCode = jest.fn();
+
+    (controller as any).googleAuthService.validateState = validateState;
+    (controller as any).googleAuthService.exchangeCode = exchangeCode;
+
+    await expect(
+      controller.googleCallback('authorization-code', 'invalid-state'),
+    ).rejects.toThrow('Invalid or expired OAuth state');
+
+    expect(validateState).toHaveBeenCalledWith('invalid-state');
+    expect(exchangeCode).not.toHaveBeenCalled();
+  });
 });
