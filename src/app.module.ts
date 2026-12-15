@@ -9,13 +9,14 @@ import { OAuthClientModule } from './modules/oauth-client/oauth-client.module';
 import { GoogleAuthModule } from './modules/google-auth/google-auth.module';
 import databaseConfig from './config/database.config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import redisConfig from './config/redis.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
-      load: [databaseConfig]
+      load: [databaseConfig, redisConfig]
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

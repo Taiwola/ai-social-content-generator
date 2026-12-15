@@ -16,7 +16,7 @@ export class GoogleAuthController {
         @Req() req: RequestWithMockUser,
         @Res() res: Response,
     ) {
-        const authUrl = this.googleAuthService.getGoogleAuthUrl(
+        const authUrl = await this.googleAuthService.getGoogleAuthUrl(
             req.user!.id,
         );
 
@@ -28,7 +28,7 @@ export class GoogleAuthController {
         @Query('code') code: string,
         @Query('state') state: string,
     ) {
-        const stateResult = this.googleAuthService.validateState(state);
+        const stateResult = await this.googleAuthService.validateState(state);
 
         if (
             !stateResult.valid ||

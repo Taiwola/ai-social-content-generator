@@ -38,9 +38,26 @@ export class GoogleTokenEncryptionService {
 
     decrypt(value: string): string {
         try {
-            const [ivHex, authTagHex, encryptedHex] = value.split(':');
+            const parts = value.split(':');
 
-            if (!ivHex || !authTagHex || !encryptedHex) {
+            if (parts.length !== 3) {
+                throw new Error('Invalid encrypted token format');
+            }
+
+            const [ivHex, authTagHex, encryptedHex] = parts;
+
+            const isValidHex = (input: string) =>
+                /^[0-9a-f]+$/i.test(input);
+
+            if (
+                !isValidHex(ivHex) ||
+                !isValidHex(authTagHex) ||
+                !isValidHex(encryptedHex) ||
+                ivHex.length !== 24 ||
+                authTagHex.length !== 32 ||
+                encryptedHex.length === 0 ||
+                encryptedHex.length % 2 !== 0
+            ) {
                 throw new Error('Invalid encrypted token format');
             }
 

@@ -61,4 +61,36 @@ describe('GoogleTokenEncryptionService', () => {
             'Invalid Google token encryption key',
         );
     });
+
+    it('should reject an invalid IV length', () => {
+        expect(() =>
+            encryptionService.decrypt(
+                'abcd:' + 'a'.repeat(32) + ':aabb',
+            ),
+        ).toThrow('Unable to decrypt Google token');
+    });
+
+    it('should reject an invalid authentication tag length', () => {
+        expect(() =>
+            encryptionService.decrypt(
+                'a'.repeat(24) + ':abcd:aabb',
+            ),
+        ).toThrow('Unable to decrypt Google token');
+    });
+
+    it('should reject malformed hexadecimal data', () => {
+        expect(() =>
+            encryptionService.decrypt(
+                'z'.repeat(24) + ':' + 'a'.repeat(32) + ':aabb',
+            ),
+        ).toThrow('Unable to decrypt Google token');
+    });
+
+    it('should reject extra encrypted token components', () => {
+        expect(() =>
+            encryptionService.decrypt(
+                'a'.repeat(24) + ':' + 'a'.repeat(32) + ':aabb:extra',
+            ),
+        ).toThrow('Unable to decrypt Google token');
+    });
 });

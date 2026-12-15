@@ -1,5 +1,6 @@
 import { GoogleAccountStorage } from './google-account.storage';
 import type { GoogleAccount } from './entities/google.entity';
+import { ConflictException } from '@nestjs/common';
 
 jest.mock('@nestjs/typeorm', () => ({
   InjectRepository: () => () => undefined,
@@ -128,9 +129,13 @@ describe('GoogleAccountStorage', () => {
       userId: 'user-2',
     };
 
-    await expect(storage.save(duplicateAccount)).rejects.toThrow(
-      'This Google account is already linked to another user',
-    );
+    await expect(storage.save(duplicateAccount))
+      .rejects.toBeInstanceOf(ConflictException);
+
+    await expect(storage.save(duplicateAccount))
+      .rejects.toMatchObject({
+        status: 409,
+      });
   });
 
   it('should reject linking a different Google account to the same user', async () => {
@@ -151,9 +156,13 @@ describe('GoogleAccountStorage', () => {
       googleAccountId: 'google-456',
     };
 
-    await expect(storage.save(anotherAccount)).rejects.toThrow(
-      'This user already has a linked Google account',
-    );
+    await expect(storage.save(anotherAccount))
+      .rejects.toBeInstanceOf(ConflictException);
+
+    await expect(storage.save(anotherAccount))
+      .rejects.toMatchObject({
+        status: 409,
+      });
   });
 
 

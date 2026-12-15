@@ -5,18 +5,15 @@ import { CodeChallengeMethod } from 'google-auth-library';
 import { GoogleAccountStorage } from './google-account.storage';
 import { GoogleAccount } from './entities/google.entity';
 import { GoogleTokenEncryptionService } from './google-token-encryption.service';
+import { RedisService } from '../../services/redis/redis.service';
 
 @Injectable()
 export class GoogleAuthService {
     constructor(
         private readonly accountStorage: GoogleAccountStorage,
         private readonly tokenEncryption: GoogleTokenEncryptionService,
+        private readonly redisService: RedisService,
     ) { }
-
-    private readonly pendingStates = new Map<
-        string,
-        { expiresAt: number; codeVerifier: string, userId: string; }
-    >();
 
 
     private createOAuth2Client() {
@@ -39,43 +36,49 @@ export class GoogleAuthService {
         });
     }
 
-    generateState(userId: string): { state: string; codeVerifier: string } {
+    async generateState(
+        userId: string,
+    ): Promise<{ state: string; codeVerifier: string }> {
         const state = randomBytes(32).toString('hex');
         const codeVerifier = randomBytes(32).toString('base64url');
 
-        this.pendingStates.set(state, {
-            expiresAt: Date.now() + 10 * 60 * 1000,
-            codeVerifier,
-            userId
-        });
+        await this.redisService.set(
+            `google:oauth:state:${state}`,
+            JSON.stringify({ userId, codeVerifier }),
+            600,
+        );
 
         return { state, codeVerifier };
     }
 
-    validateState(
-        state: string,
-    ): { valid: boolean; codeVerifier?: string, userId?: string; } {
-        const pending = this.pendingStates.get(state);
+    async validateState(state: string): Promise<{
+        valid: boolean;
+        codeVerifier?: string;
+        userId?: string;
+    }> {
+        const storedState = await this.redisService.getAndDelete(
+            `google:oauth:state:${state}`,
+        );
 
-        if (!pending) {
+        if (!storedState) {
             return { valid: false };
         }
 
-        this.pendingStates.delete(state);
+        try {
+            const { userId, codeVerifier } = JSON.parse(storedState);
 
-        if (pending.expiresAt <= Date.now()) {
+            if (!userId || !codeVerifier) {
+                return { valid: false };
+            }
+
+            return { valid: true, userId, codeVerifier };
+        } catch {
             return { valid: false };
         }
-
-        return {
-            valid: true,
-            codeVerifier: pending.codeVerifier,
-            userId: pending.userId,
-        };
     }
 
-    getGoogleAuthUrl(userId: string): string {
-        const { state, codeVerifier } = this.generateState(userId);
+    async getGoogleAuthUrl(userId: string): Promise<string> {
+        const { state, codeVerifier } = await this.generateState(userId);
 
         const codeChallenge = this.generateCodeChallenge(codeVerifier);
 
