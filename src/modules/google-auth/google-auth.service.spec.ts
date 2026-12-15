@@ -184,72 +184,71 @@ describe('GoogleAuthService', () => {
       'profile',
     ]);
 
+  });
 
-    it('should generate and store OAuth state in Redis with a 10-minute TTL', async () => {
-      redisServiceMock.set.mockResolvedValue('OK');
+  it('should generate and store OAuth state in Redis with a 10-minute TTL', async () => {
+    redisServiceMock.set.mockResolvedValue('OK');
 
-      const result = await service.generateState('user-123');
+    const result = await service.generateState('user-123');
 
-      expect(result.state).toMatch(/^[a-f0-9]{64}$/);
-      expect(result.codeVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(result.state).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.codeVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
-      expect(redisServiceMock.set).toHaveBeenCalledWith(
-        `google:oauth:state:${result.state}`,
-        JSON.stringify({
-          userId: 'user-123',
-          codeVerifier: result.codeVerifier,
-        }),
-        600,
-      );
-    });
+    expect(redisServiceMock.set).toHaveBeenCalledWith(
+      `google:oauth:state:${result.state}`,
+      JSON.stringify({
+        userId: 'user-123',
+        codeVerifier: result.codeVerifier,
+      }),
+      600,
+    );
+  });
 
-    it('should validate and consume a valid OAuth state', async () => {
-      redisServiceMock.getAndDelete.mockResolvedValue(
-        JSON.stringify({
-          userId: 'user-123',
-          codeVerifier: 'test-code-verifier',
-        }),
-      );
-
-      const result = await service.validateState('test-state');
-
-      expect(redisServiceMock.getAndDelete).toHaveBeenCalledWith(
-        'google:oauth:state:test-state',
-      );
-
-      expect(result).toEqual({
-        valid: true,
+  it('should validate and consume a valid OAuth state', async () => {
+    redisServiceMock.getAndDelete.mockResolvedValue(
+      JSON.stringify({
         userId: 'user-123',
         codeVerifier: 'test-code-verifier',
-      });
+      }),
+    );
+
+    const result = await service.validateState('test-state');
+
+    expect(redisServiceMock.getAndDelete).toHaveBeenCalledWith(
+      'google:oauth:state:test-state',
+    );
+
+    expect(result).toEqual({
+      valid: true,
+      userId: 'user-123',
+      codeVerifier: 'test-code-verifier',
     });
+  });
 
-    it('should reject a missing or already-consumed OAuth state', async () => {
-      redisServiceMock.getAndDelete.mockResolvedValue(null);
+  it('should reject a missing or already-consumed OAuth state', async () => {
+    redisServiceMock.getAndDelete.mockResolvedValue(null);
 
-      const result = await service.validateState('missing-state');
+    const result = await service.validateState('missing-state');
 
-      expect(result).toEqual({ valid: false });
-    });
+    expect(result).toEqual({ valid: false });
+  });
 
-    it('should reject malformed OAuth state data', async () => {
-      redisServiceMock.getAndDelete.mockResolvedValue('invalid-json');
+  it('should reject malformed OAuth state data', async () => {
+    redisServiceMock.getAndDelete.mockResolvedValue('invalid-json');
 
-      const result = await service.validateState('malformed-state');
+    const result = await service.validateState('malformed-state');
 
-      expect(result).toEqual({ valid: false });
-    });
+    expect(result).toEqual({ valid: false });
+  });
 
-    it('should reject OAuth state data with missing fields', async () => {
-      redisServiceMock.getAndDelete.mockResolvedValue(
-        JSON.stringify({ userId: 'user-123' }),
-      );
+  it('should reject OAuth state data with missing fields', async () => {
+    redisServiceMock.getAndDelete.mockResolvedValue(
+      JSON.stringify({ userId: 'user-123' }),
+    );
 
-      const result = await service.validateState('incomplete-state');
+    const result = await service.validateState('incomplete-state');
 
-      expect(result).toEqual({ valid: false });
-    });
-
+    expect(result).toEqual({ valid: false });
   });
 
 

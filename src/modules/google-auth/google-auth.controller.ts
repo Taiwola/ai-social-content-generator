@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Delete, Get, Query, Req, Res } from '@nestjs/common';
 import { GoogleAuthService } from './google-auth.service';
-import type { Response, Request } from 'express';
+import type { Response } from 'express';
 import type { RequestWithMockUser } from '../auth/middleware/mock-auth.middleware';
 
 @Controller('auth')
@@ -66,10 +66,6 @@ export class GoogleAuthController {
         }
 
         const googleAccountId = googleIdentity.sub;
-
-        const googleUser = await this.googleAuthService.getGoogleUser(
-            tokens.access_token,
-        );
 
         const savedAccount = await this.googleAuthService.saveGoogleAccount(
             stateResult.userId,
