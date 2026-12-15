@@ -16,10 +16,7 @@ export class GoogleAccountStorage {
             account.googleAccountId,
         );
 
-        if (
-            existingAccount &&
-            existingAccount.userId !== account.userId
-        ) {
+        if (existingAccount && existingAccount.userId !== account.userId) {
             throw new ConflictException(
                 'This Google account is already linked to another user',
             );
@@ -27,10 +24,7 @@ export class GoogleAccountStorage {
 
         const userAccount = await this.findByUserId(account.userId);
 
-        if (
-            userAccount &&
-            userAccount.googleAccountId !== account.googleAccountId
-        ) {
+        if (userAccount && userAccount.googleAccountId !== account.googleAccountId) {
             throw new ConflictException(
                 'This user already has a linked Google account',
             );
