@@ -3,7 +3,7 @@ import { GoogleAuthController } from './google-auth.controller';
 import { GoogleAuthService } from './google-auth.service';
 
 jest.mock('./google-auth.service', () => ({
-  GoogleAuthService: class {},
+  GoogleAuthService: class { },
 }));
 
 describe('GoogleAuthController', () => {
@@ -15,7 +15,9 @@ describe('GoogleAuthController', () => {
       providers: [
         {
           provide: GoogleAuthService,
-          useValue: {},
+          useValue: {
+            validateState: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -25,5 +27,17 @@ describe('GoogleAuthController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('should reject a callback with a missing authorization code', async () => {
+    await expect(
+      controller.googleCallback(undefined as any, 'valid-state'),
+    ).rejects.toThrow('Authorization code is missing');
+  });
+
+  it('should reject a callback with a missing state', async () => {
+    await expect(
+      controller.googleCallback('authorization-code', undefined as any),
+    ).rejects.toThrow('OAuth state is missing');
   });
 });
