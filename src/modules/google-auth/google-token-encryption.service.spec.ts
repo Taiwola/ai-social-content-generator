@@ -4,8 +4,10 @@ import { GoogleTokenEncryptionService } from './google-token-encryption.service'
 
 describe('GoogleTokenEncryptionService', () => {
     let encryptionService: GoogleTokenEncryptionService;
+    let originalEncryptionKey: string | undefined;
 
     beforeEach(async () => {
+        originalEncryptionKey = process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
         process.env.GOOGLE_TOKEN_ENCRYPTION_KEY =
             '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -18,8 +20,12 @@ describe('GoogleTokenEncryptionService', () => {
         );
     });
 
-    afterAll(() => {
-        delete process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
+    afterEach(() => {
+        if (originalEncryptionKey === undefined) {
+            delete process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
+        } else {
+            process.env.GOOGLE_TOKEN_ENCRYPTION_KEY = originalEncryptionKey;
+        }
     });
 
     it('should encrypt and decrypt a token successfully', () => {
@@ -30,6 +36,38 @@ describe('GoogleTokenEncryptionService', () => {
 
         expect(encrypted).not.toBe(originalToken);
         expect(decrypted).toBe(originalToken);
+    });
+
+    it('should produce different ciphertexts when encrypting the same token', () => {
+        const token = 'secret-token';
+
+        const firstEncryption = encryptionService.encrypt(token);
+        const secondEncryption = encryptionService.encrypt(token);
+
+        expect(firstEncryption).not.toBe(secondEncryption);
+        expect(encryptionService.decrypt(firstEncryption)).toBe(token);
+        expect(encryptionService.decrypt(secondEncryption)).toBe(token);
+    });
+
+    it('should encrypt and decrypt Unicode token values', () => {
+        const token = '秘密-token-🔐';
+
+        const encrypted = encryptionService.encrypt(token);
+
+        expect(encryptionService.decrypt(encrypted)).toBe(token);
+    });
+
+    it('should reject ciphertext encrypted with a different key', () => {
+        const encrypted = encryptionService.encrypt('secret-token');
+
+        process.env.GOOGLE_TOKEN_ENCRYPTION_KEY =
+            'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+
+        const serviceWithDifferentKey = new GoogleTokenEncryptionService();
+
+        expect(() => serviceWithDifferentKey.decrypt(encrypted)).toThrow(
+            'Unable to decrypt Google token',
+        );
     });
 
     it('should reject tampered encrypted data', () => {
