@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import {
+    BadGatewayException,
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { google } from 'googleapis';
 import { CodeChallengeMethod } from 'google-auth-library';
@@ -130,11 +135,11 @@ export class GoogleAuthService {
         const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
-            throw new Error('No Google account is linked to this user');
+            throw new NotFoundException('No Google account is linked to this user');
         }
 
         if (!account.refreshToken) {
-            throw new Error('Google refresh token is unavailable');
+            throw new BadRequestException('Google refresh token is unavailable');
         }
 
         return this.tokenEncryption.decrypt(account.refreshToken);
@@ -151,7 +156,7 @@ export class GoogleAuthService {
         const { credentials } = await oauth2Client.refreshAccessToken();
 
         if (!credentials.access_token) {
-            throw new Error('Google did not return a new access token');
+            throw new BadGatewayException('Google did not return a new access token');
         }
 
         const account = await this.getLinkedGoogleAccount(userId);
@@ -187,7 +192,7 @@ export class GoogleAuthService {
         },
     ): Promise<GoogleAccount> {
         if (!tokens.access_token) {
-            throw new Error('Google access token is missing');
+            throw new BadGatewayException('Google access token is missing');
         }
 
         const existingAccount = await this.accountStorage.findByUserId(userId);
