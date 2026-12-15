@@ -67,7 +67,11 @@ export class GoogleAuthController {
 
         const googleIdentity = ticket.getPayload();
 
-        if (!googleIdentity?.sub || !googleIdentity.email_verified) {
+        if (
+            !googleIdentity?.sub ||
+            !googleIdentity.email_verified ||
+            !googleIdentity.email
+        ) {
             throw new BadRequestException('Google identity verification failed');
         }
 
