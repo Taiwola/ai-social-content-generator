@@ -28,6 +28,12 @@ export class GoogleAuthController {
         @Query('code') code: string,
         @Query('state') state: string,
     ) {
+
+        if (!code) {
+            throw new BadRequestException('Authorization code is missing');
+        }
+
+
         const stateResult = await this.googleAuthService.validateState(state);
 
         if (
@@ -36,10 +42,6 @@ export class GoogleAuthController {
             !stateResult.userId
         ) {
             throw new BadRequestException('Invalid or expired OAuth state');
-        }
-
-        if (!code) {
-            throw new BadRequestException('Authorization code is missing');
         }
 
         const tokens = await this.googleAuthService.exchangeCode(
