@@ -351,6 +351,39 @@ describe('GoogleAuthService', () => {
       );
     });
 
+    it('should preserve the stored refresh token when Google omits it during refresh', async () => {
+      jest.spyOn(service, 'getDecryptedRefreshToken').mockRestore();
+      jest.spyOn(service, 'getLinkedGoogleAccount').mockRestore();
+      jest.spyOn(service, 'saveGoogleAccount').mockRestore();
+
+      await service.saveGoogleAccount(
+        userId,
+        linkedAccount.googleAccountId,
+        linkedAccount.email,
+        {
+          access_token: 'old-access-token',
+          refresh_token: 'original-refresh-token',
+          expiry_date: Date.now() + 1800000,
+          scope: 'openid email profile',
+        },
+      );
+
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials: {
+          access_token: 'refreshed-access-token',
+          expiry_date: Date.now() + 3600000,
+          scope: 'openid email profile',
+        },
+      });
+
+      await service.refreshGoogleAccessToken(userId);
+
+      const updatedAccount = await accountStorage.findByUserId(userId);
+
+      expect(updatedAccount?.refreshToken).toBe('original-refresh-token');
+      expect(updatedAccount?.accessToken).toBe('refreshed-access-token');
+    });
+
     it('should reject when the user has no available refresh token', async () => {
       jest.spyOn(service, 'getDecryptedRefreshToken')
         .mockImplementation(() => {
