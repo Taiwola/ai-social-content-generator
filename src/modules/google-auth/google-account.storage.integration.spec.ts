@@ -173,10 +173,15 @@ describe('GoogleAccountStorage Integration', () => {
             expiresAt: null,
             scopes: ['openid', 'email'],
         });
+        const oauth2Client = {
+            revokeToken: jest.fn().mockRejectedValue(
+                new Error('Google revocation failed'),
+            ),
+        };
 
-        const revokeTokenSpy = jest
-            .spyOn((googleAuthService as any).oauth2Client, 'revokeToken')
-            .mockRejectedValue(new Error('Google revocation failed'));
+        jest
+            .spyOn(googleAuthService as any, 'createOAuth2Client')
+            .mockReturnValue(oauth2Client);
 
         await expect(
             googleAuthService.disconnectGoogleAccount('integration-user-1'),
@@ -188,7 +193,6 @@ describe('GoogleAccountStorage Integration', () => {
 
         expect(account).not.toBeNull();
 
-        revokeTokenSpy.mockRestore();
     });
 
     it('should use the access token when no refresh token exists', async () => {
@@ -206,13 +210,17 @@ describe('GoogleAccountStorage Integration', () => {
             scopes: ['openid', 'email'],
         });
 
-        const revokeTokenSpy = jest
-            .spyOn((googleAuthService as any).oauth2Client, 'revokeToken')
-            .mockResolvedValue({} as any);
+        const oauth2Client = {
+            revokeToken: jest.fn().mockResolvedValue({}),
+        };
+
+        jest
+            .spyOn(googleAuthService as any, 'createOAuth2Client')
+            .mockReturnValue(oauth2Client);
 
         await googleAuthService.disconnectGoogleAccount('integration-user-1');
 
-        expect(revokeTokenSpy).toHaveBeenCalledWith('test-access-token');
+        expect(oauth2Client.revokeToken).toHaveBeenCalledWith('test-access-token');
 
         expect(
             await repository.findOne({
@@ -220,7 +228,6 @@ describe('GoogleAccountStorage Integration', () => {
             }),
         ).toBeNull();
 
-        revokeTokenSpy.mockRestore();
     });
 
 
