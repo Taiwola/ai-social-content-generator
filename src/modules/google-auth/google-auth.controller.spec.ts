@@ -3,21 +3,32 @@ import { GoogleAuthController } from './google-auth.controller';
 import { GoogleAuthService } from './google-auth.service';
 
 jest.mock('./google-auth.service', () => ({
-  GoogleAuthService: class { },
+  GoogleAuthService: class {},
 }));
 
 describe('GoogleAuthController', () => {
   let controller: GoogleAuthController;
+  let googleAuthService: {
+    validateState: jest.Mock;
+    exchangeCode: jest.Mock;
+    verifyIdToken: jest.Mock;
+    saveGoogleAccount: jest.Mock;
+  };
 
   beforeEach(async () => {
+    googleAuthService = {
+      validateState: jest.fn(),
+      exchangeCode: jest.fn(),
+      verifyIdToken: jest.fn(),
+      saveGoogleAccount: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [GoogleAuthController],
       providers: [
         {
           provide: GoogleAuthService,
-          useValue: {
-            validateState: jest.fn(),
-          },
+          useValue: googleAuthService,
         },
       ],
     }).compile();
@@ -33,12 +44,80 @@ describe('GoogleAuthController', () => {
     await expect(
       controller.googleCallback(undefined as any, 'valid-state'),
     ).rejects.toThrow('Authorization code is missing');
+
+    expect(googleAuthService.validateState).not.toHaveBeenCalled();
   });
 
   it('should reject a callback with a missing state', async () => {
     await expect(
       controller.googleCallback('authorization-code', undefined as any),
     ).rejects.toThrow('OAuth state is missing');
+
+    expect(googleAuthService.validateState).not.toHaveBeenCalled();
+  });
+
+  it('should reject an invalid OAuth state before exchanging the code', async () => {
+    googleAuthService.validateState.mockResolvedValue({ valid: false });
+
+    await expect(
+      controller.googleCallback('authorization-code', 'invalid-state'),
+    ).rejects.toThrow('Invalid or expired OAuth state');
+
+    expect(googleAuthService.validateState).toHaveBeenCalledWith('invalid-state');
+    expect(googleAuthService.exchangeCode).not.toHaveBeenCalled();
+  });
+
+  it('should exchange the code and link the Google account when the callback is valid', async () => {
+    const stateResult = {
+      valid: true,
+      userId: 'user-123',
+      codeVerifier: 'test-code-verifier',
+    };
+    const tokens = {
+      access_token: 'google-access-token',
+      id_token: 'google-id-token',
+    };
+    const googleIdentity = {
+      sub: 'google-account-123',
+      email: 'user@example.com',
+      email_verified: true,
+    };
+    const savedAccount = {
+      googleAccountId: 'google-account-123',
+      email: 'user@example.com',
+    };
+
+    googleAuthService.validateState.mockResolvedValue(stateResult);
+    googleAuthService.exchangeCode.mockResolvedValue(tokens);
+    googleAuthService.verifyIdToken.mockResolvedValue({
+      getPayload: () => googleIdentity,
+    });
+    googleAuthService.saveGoogleAccount.mockResolvedValue(savedAccount);
+
+    const result = await controller.googleCallback(
+      'authorization-code',
+      'valid-state',
+    );
+
+    expect(googleAuthService.validateState).toHaveBeenCalledWith('valid-state');
+    expect(googleAuthService.exchangeCode).toHaveBeenCalledWith(
+      'authorization-code',
+      'test-code-verifier',
+    );
+    expect(googleAuthService.verifyIdToken).toHaveBeenCalledWith('google-id-token');
+    expect(googleAuthService.saveGoogleAccount).toHaveBeenCalledWith(
+      'user-123',
+      'google-account-123',
+      'user@example.com',
+      tokens,
+    );
+    expect(result).toEqual({
+      message: 'Google account linked successfully',
+      googleAccount: {
+        id: 'google-account-123',
+        email: 'user@example.com',
+      },
+    });
   });
 
 
