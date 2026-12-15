@@ -400,6 +400,20 @@ describe('GoogleAuthService', () => {
       expect(service.saveGoogleAccount).not.toHaveBeenCalled();
     });
 
+    it('should reject when the Google account is no longer linked', async () => {
+      jest.spyOn(service, 'getLinkedGoogleAccount').mockResolvedValue(null);
+
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials,
+      });
+
+      await expect(
+        service.refreshGoogleAccessToken(userId),
+      ).rejects.toThrow('No Google account is linked to this user');
+
+      expect(service.saveGoogleAccount).not.toHaveBeenCalled();
+    });
+
     it('should reject when the user has no available refresh token', async () => {
       jest.spyOn(service, 'getDecryptedRefreshToken')
         .mockImplementation(() => {
