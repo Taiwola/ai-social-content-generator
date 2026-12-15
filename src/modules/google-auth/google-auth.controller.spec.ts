@@ -168,4 +168,27 @@ describe('GoogleAuthController', () => {
 
     expect(googleAuthService.saveGoogleAccount).not.toHaveBeenCalled();
   });
+  it('should reject a Google identity without an email address without saving the account', async () => {
+    googleAuthService.validateState.mockResolvedValue({
+      valid: true,
+      userId: 'user-123',
+      codeVerifier: 'test-code-verifier',
+    });
+    googleAuthService.exchangeCode.mockResolvedValue({
+      access_token: 'google-access-token',
+      id_token: 'google-id-token',
+    });
+    googleAuthService.verifyIdToken.mockResolvedValue({
+      getPayload: () => ({
+        sub: 'google-account-123',
+        email_verified: true,
+      }),
+    });
+
+    await expect(
+      controller.googleCallback('authorization-code', 'valid-state'),
+    ).rejects.toThrow('Google identity verification failed');
+
+    expect(googleAuthService.saveGoogleAccount).not.toHaveBeenCalled();
+  });
 });
