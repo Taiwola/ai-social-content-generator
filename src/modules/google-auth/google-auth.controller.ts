@@ -33,6 +33,10 @@ export class GoogleAuthController {
             throw new BadRequestException('Authorization code is missing');
         }
 
+        if (!state) {
+            throw new BadRequestException('OAuth state is missing');
+        }
+
 
         const stateResult = await this.googleAuthService.validateState(state);
 
