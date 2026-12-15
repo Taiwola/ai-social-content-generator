@@ -120,40 +120,52 @@ describe('GoogleAuthController', () => {
     });
   });
 
-
-  it('should reject an invalid OAuth state before exchanging the code', async () => {
-    const validateState = jest.fn().mockResolvedValue({
-      valid: false,
+  it('should reject an unverified Google email without saving the account', async () => {
+    googleAuthService.validateState.mockResolvedValue({
+      valid: true,
+      userId: 'user-123',
+      codeVerifier: 'test-code-verifier',
+    });
+    googleAuthService.exchangeCode.mockResolvedValue({
+      access_token: 'google-access-token',
+      id_token: 'google-id-token',
+    });
+    googleAuthService.verifyIdToken.mockResolvedValue({
+      getPayload: () => ({
+        sub: 'google-account-123',
+        email: 'user@example.com',
+        email_verified: false,
+      }),
     });
 
-    const exchangeCode = jest.fn();
-
-    (controller as any).googleAuthService.validateState = validateState;
-    (controller as any).googleAuthService.exchangeCode = exchangeCode;
-
     await expect(
-      controller.googleCallback('authorization-code', 'invalid-state'),
-    ).rejects.toThrow('Invalid or expired OAuth state');
+      controller.googleCallback('authorization-code', 'valid-state'),
+    ).rejects.toThrow('Google identity verification failed');
 
-    expect(validateState).toHaveBeenCalledWith('invalid-state');
-    expect(exchangeCode).not.toHaveBeenCalled();
+    expect(googleAuthService.saveGoogleAccount).not.toHaveBeenCalled();
   });
 
-  it('should reject an invalid OAuth state before exchanging the code', async () => {
-    const validateState = jest.fn().mockResolvedValue({
-      valid: false,
+  it('should reject a Google identity without a subject ID without saving the account', async () => {
+    googleAuthService.validateState.mockResolvedValue({
+      valid: true,
+      userId: 'user-123',
+      codeVerifier: 'test-code-verifier',
+    });
+    googleAuthService.exchangeCode.mockResolvedValue({
+      access_token: 'google-access-token',
+      id_token: 'google-id-token',
+    });
+    googleAuthService.verifyIdToken.mockResolvedValue({
+      getPayload: () => ({
+        email: 'user@example.com',
+        email_verified: true,
+      }),
     });
 
-    const exchangeCode = jest.fn();
-
-    (controller as any).googleAuthService.validateState = validateState;
-    (controller as any).googleAuthService.exchangeCode = exchangeCode;
-
     await expect(
-      controller.googleCallback('authorization-code', 'invalid-state'),
-    ).rejects.toThrow('Invalid or expired OAuth state');
+      controller.googleCallback('authorization-code', 'valid-state'),
+    ).rejects.toThrow('Google identity verification failed');
 
-    expect(validateState).toHaveBeenCalledWith('invalid-state');
-    expect(exchangeCode).not.toHaveBeenCalled();
+    expect(googleAuthService.saveGoogleAccount).not.toHaveBeenCalled();
   });
 });
