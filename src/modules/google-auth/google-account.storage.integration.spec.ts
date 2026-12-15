@@ -151,4 +151,70 @@ describe('GoogleAccountStorage Integration', () => {
 
         revokeTokenSpy.mockRestore();
     });
+
+    it('should preserve the Google account if token revocation fails', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-revoke-failure',
+            email: 'failure@example.com',
+            accessToken: (googleAuthService as any).tokenEncryption.encrypt(
+                'test-access-token',
+            ),
+            refreshToken: (googleAuthService as any).tokenEncryption.encrypt(
+                'test-refresh-token',
+            ),
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        const revokeTokenSpy = jest
+            .spyOn((googleAuthService as any).oauth2Client, 'revokeToken')
+            .mockRejectedValue(new Error('Google revocation failed'));
+
+        await expect(
+            googleAuthService.disconnectGoogleAccount('integration-user-1'),
+        ).rejects.toThrow();
+
+        const account = await repository.findOne({
+            where: { userId: 'integration-user-1' },
+        });
+
+        expect(account).not.toBeNull();
+
+        revokeTokenSpy.mockRestore();
+    });
+
+    it('should use the access token when no refresh token exists', async () => {
+        const repository = dataSource.getRepository(GoogleAccountEntity);
+
+        await repository.save({
+            userId: 'integration-user-1',
+            googleAccountId: 'integration-google-no-refresh',
+            email: 'no-refresh@example.com',
+            accessToken: (googleAuthService as any).tokenEncryption.encrypt(
+                'test-access-token',
+            ),
+            refreshToken: null,
+            expiresAt: null,
+            scopes: ['openid', 'email'],
+        });
+
+        const revokeTokenSpy = jest
+            .spyOn((googleAuthService as any).oauth2Client, 'revokeToken')
+            .mockResolvedValue({} as any);
+
+        await googleAuthService.disconnectGoogleAccount('integration-user-1');
+
+        expect(revokeTokenSpy).toHaveBeenCalledWith('test-access-token');
+
+        expect(
+            await repository.findOne({
+                where: { userId: 'integration-user-1' },
+            }),
+        ).toBeNull();
+
+        revokeTokenSpy.mockRestore();
+    });
 });
