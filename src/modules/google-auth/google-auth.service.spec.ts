@@ -401,7 +401,7 @@ describe('GoogleAuthService', () => {
     });
 
     it('should reject when the Google account is no longer linked', async () => {
-      jest.spyOn(service, 'getLinkedGoogleAccount').mockResolvedValue(null);
+      jest.spyOn(service, 'getLinkedGoogleAccount').mockResolvedValue(undefined);
 
       refreshAccessTokenSpy.mockResolvedValue({
         credentials,
