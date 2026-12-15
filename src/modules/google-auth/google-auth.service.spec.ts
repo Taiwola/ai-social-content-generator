@@ -384,6 +384,25 @@ describe('GoogleAuthService', () => {
       expect(updatedAccount?.accessToken).toBe('refreshed-access-token');
     });
 
+    it('should return null expiry when Google omits the expiry date', async () => {
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials: {
+          access_token: 'refreshed-access-token',
+          refresh_token: 'new-refresh-token',
+          scope: 'openid email profile',
+        },
+      });
+
+      const result = await service.refreshGoogleAccessToken(userId);
+
+      expect(result).toEqual({
+        message: 'Google access token refreshed successfully',
+        expiresAt: null,
+      });
+
+      expect(service.saveGoogleAccount).toHaveBeenCalled();
+    });
+
     it('should reject when Google returns no access token and avoid saving credentials', async () => {
       refreshAccessTokenSpy.mockResolvedValue({
         credentials: {
