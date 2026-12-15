@@ -384,6 +384,22 @@ describe('GoogleAuthService', () => {
       expect(updatedAccount?.accessToken).toBe('refreshed-access-token');
     });
 
+    it('should reject when Google returns no access token and avoid saving credentials', async () => {
+      refreshAccessTokenSpy.mockResolvedValue({
+        credentials: {
+          refresh_token: 'new-refresh-token',
+          expiry_date: Date.now() + 3600000,
+          scope: 'openid email profile',
+        },
+      });
+
+      await expect(
+        service.refreshGoogleAccessToken(userId),
+      ).rejects.toThrow('Google did not return a new access token');
+
+      expect(service.saveGoogleAccount).not.toHaveBeenCalled();
+    });
+
     it('should reject when the user has no available refresh token', async () => {
       jest.spyOn(service, 'getDecryptedRefreshToken')
         .mockImplementation(() => {
