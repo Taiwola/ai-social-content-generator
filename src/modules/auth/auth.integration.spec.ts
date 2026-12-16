@@ -17,6 +17,9 @@ import { ServicesModule } from '../../services/services.module';
 import {
     ACCESS_TOKEN_STORAGE,
 } from '../../services/jsonStorageService/access-token-storage.interface';
+import { ConfigModule } from '@nestjs/config';
+import redisConfig from '../../config/redis.config';
+import databaseConfig from '../../config/database.config';
 
 import type {
     AccessTokenStorage,
@@ -50,7 +53,15 @@ describe('Auth integration environment', () => {
 
     beforeAll(async () => {
         const moduleBuilder = Test.createTestingModule({
-            imports: [AuthModule, ServicesModule],
+            imports: [
+                ConfigModule.forRoot({
+                    isGlobal: true,
+                    envFilePath: '.env',
+                    load: [databaseConfig, redisConfig],
+                }),
+                AuthModule,
+                ServicesModule,
+            ],
         });
 
         testingModule = await moduleBuilder

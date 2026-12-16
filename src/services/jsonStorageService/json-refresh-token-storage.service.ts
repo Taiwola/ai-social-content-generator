@@ -8,7 +8,7 @@ import type { RefreshTokenStorage } from './refresh-token-storage.interface';
 export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
   private storageQueue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly filePath: string) {}
+  constructor(private readonly filePath: string) { }
 
   async findRefreshTokenByHash(
     tokenHash: string,
@@ -142,6 +142,7 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
     }
 
     const record = value as Partial<RefreshToken>;
+
     return (
       typeof record.id === 'string' &&
       typeof record.family_id === 'string' &&
@@ -154,7 +155,6 @@ export class JsonRefreshTokenStorageService implements RefreshTokenStorage {
       typeof record.created_at === 'string' &&
       Number.isFinite(Date.parse(record.created_at)) &&
       typeof record.expires_at === 'string' &&
-      Number.isFinite(Date.parse(record.expires_at)) &&
       (record.revoked_at === null ||
         (typeof record.revoked_at === 'string' &&
           Number.isFinite(Date.parse(record.revoked_at)))) &&

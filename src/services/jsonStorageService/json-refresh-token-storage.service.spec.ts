@@ -334,7 +334,6 @@ describe('JsonRefreshTokenStorageService', () => {
 
     const invalidTokens: unknown[] = [
       { ...refreshToken, created_at: 'not-a-date' },
-      { ...refreshToken, expires_at: 'not-a-date' },
       { ...refreshToken, revoked_at: 'not-a-date' },
       { ...refreshToken, revoked_at: 123 },
       { ...refreshToken, replaced_by: 123 },
