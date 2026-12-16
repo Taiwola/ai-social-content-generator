@@ -11,6 +11,7 @@ import databaseConfig from './config/database.config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import redisConfig from './config/redis.config';
 import { McpModule } from './modules/mcp/mcp.module';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
@@ -29,7 +30,16 @@ import { McpModule } from './modules/mcp/mcp.module';
     UsersModule,
     OAuthClientModule,
     GoogleAuthModule,
-    McpModule
+    McpModule,
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>('JWT_SECRET'),
+        signOptions: {
+          expiresIn: '15m',
+        },
+      }),
+    }),
   ],
   controllers: [AppController],
   providers: [AppService],

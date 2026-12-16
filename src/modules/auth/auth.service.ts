@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import {
   AuthorizationRequestDto,
   CreateAuthDto,
+  LoginDto,
 } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { AuthorizationCode } from './entities/auth.entity';
@@ -22,6 +23,7 @@ import { RefreshToken } from './entities/refresh-token.entity';
 import { UsersService } from '../users/users.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { User } from '../users/entities/user.entity';
+import { JwtService } from '@nestjs/jwt';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
@@ -38,7 +40,8 @@ export class AuthService {
     private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
     @Inject(REFRESH_TOKEN_STORAGE)
     private readonly refreshTokenStorage: RefreshTokenStorage,
-    private usersService: UsersService
+    private usersService: UsersService,
+    private readonly jwtService: JwtService,
   ) { }
 
   create(createAuthDto: CreateAuthDto) {
@@ -60,6 +63,29 @@ export class AuthService {
       lastName: data.lastName,
       password: data.password,
     });
+  }
+
+  async login(data: LoginDto) {
+    const user = await this.usersService.findByEmailWithPassword(
+      data.email,
+    );
+
+    if (!user || !(await user.comparePassword(data.password))) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const payload = {
+      sub: user.id,
+      email: user.email,
+    };
+
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    return {
+      accessToken,
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    };
   }
 
   findAll() {

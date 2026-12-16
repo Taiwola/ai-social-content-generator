@@ -20,6 +20,7 @@ import {
   AuthorizationRequestDto,
   ConsentDecisionDto,
   CreateAuthDto,
+  LoginDto,
   RevokeAccessTokenDto,
   RevokeRefreshTokenDto,
   TokenRequestDto,
@@ -46,6 +47,12 @@ export class AuthController {
   @Post('register')
   register(@Body() data: CreateUserDto) {
     return this.authService.register(data);
+  }
+
+
+  @Post('login')
+  login(@Body() data: LoginDto) {
+    return this.authService.login(data);
   }
 
   @Post('challenge')

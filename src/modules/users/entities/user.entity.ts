@@ -41,4 +41,13 @@ export class User {
       this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
     }
   }
+
+  // have a function called compare password
+  async comparePassword(password: string): Promise<boolean> {
+    if (!this.passwordHash) {
+      return false;
+    }
+
+    return bcrypt.compare(password, this.passwordHash);
+  }
 }
