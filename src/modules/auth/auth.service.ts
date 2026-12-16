@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import {
   AuthorizationRequestDto,
@@ -19,6 +19,9 @@ import {
 } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import type { RefreshTokenStorage } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import { RefreshToken } from './entities/refresh-token.entity';
+import { UsersService } from '../users/users.service';
+import { CreateUserDto } from '../users/dto/create-user.dto';
+import { User } from '../users/entities/user.entity';
 
 const AUTHORIZATION_CODE_TTL_MS = 10 * 60 * 1000;
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000;
@@ -35,10 +38,28 @@ export class AuthService {
     private readonly pendingAuthorizationStorage: PendingAuthorizationStorage,
     @Inject(REFRESH_TOKEN_STORAGE)
     private readonly refreshTokenStorage: RefreshTokenStorage,
+    private usersService: UsersService
   ) { }
 
   create(createAuthDto: CreateAuthDto) {
     return 'This action adds a new auth';
+  }
+
+  async register(data: CreateUserDto): Promise<User> {
+    const existingUser = await this.usersService.exists({
+      email: data.email,
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email is already registered');
+    }
+
+    return this.usersService.create({
+      email: data.email,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      password: data.password,
+    });
   }
 
   findAll() {
@@ -425,7 +446,7 @@ export class AuthService {
   ): Promise<void> {
     await this.validateTokenExchangeClient(clientId);
     const hashValue = this.hashValue(refreshToken);
- 
+
     await this.refreshTokenStorage.revokeRefreshToken(hashValue, clientId);
   }
 

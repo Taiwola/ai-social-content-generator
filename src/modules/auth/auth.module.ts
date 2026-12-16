@@ -10,9 +10,10 @@ import { OAuthClientModule } from '../oauth-client/oauth-client.module';
 import { MockAuthMiddleware } from './middleware/mock-auth.middleware';
 import { AccessTokenGuard } from './guard/access-token.guard';
 import { ScopesGuard } from './guard/scopes.guard';
+import { UsersModule } from '../users/users.module';
 
 @Module({
-  imports: [OAuthClientModule],
+  imports: [OAuthClientModule, UsersModule],
   controllers: [AuthController],
   providers: [AuthService, AccessTokenGuard, ScopesGuard],
 })

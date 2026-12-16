@@ -38,7 +38,7 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
         return this.oauthClients.some((client) => this.matchesFilter(client, filter));
     }
 
-    update(id: string, data: unknown): Promise<OAuthClient | null> {
+    update(entity: OAuthClient, data: unknown): Promise<OAuthClient | null> {
         throw new Error('Method not implemented.');
     }
 

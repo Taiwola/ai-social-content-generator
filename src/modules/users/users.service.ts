@@ -7,34 +7,78 @@ import {
   Repository,
 } from 'typeorm';
 import { User } from './entities/user.entity';
+import { IUserQuery } from './interface/query-filter';
+import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UsersService implements IService<User> {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-  ) {}
+  ) { }
 
   async create(
-    data: unknown,
+    data: CreateUserDto,
     manager?: EntityManager,
   ): Promise<User> {
     const repo = manager
       ? manager.getRepository<User>(User)
       : this.userRepository;
 
-    const user = repo.create(data as Partial<User>);
+    const { password, ...userData } = data;
+
+    const user = repo.create({
+      ...userData,
+      passwordHash: password,
+    });
 
     await repo.save(user);
 
     return user;
   }
 
-  async find(
-    data?: unknown,
-  ): Promise<[User[], number]> {
-    return this.userRepository.findAndCount();
+
+  async find({
+    page = 1,
+    limit = 20,
+    search,
+    orderBy = 'desc',
+    sortBy = 'createdAt',
+  }: IUserQuery = {}): Promise<[User[], number]> {
+    const query = this.userRepository.createQueryBuilder('user');
+
+    if (search) {
+      query.where(
+        `(
+        user.firstName ILIKE :search
+        OR user.lastName ILIKE :search
+        OR user.email ILIKE :search
+      )`,
+        { search: `%${search}%` },
+      );
+    }
+
+    const sortColumns = {
+      createdAt: 'user.createdAt',
+      firstName: 'user.firstName',
+      lastName: 'user.lastName',
+      email: 'user.email',
+    } as const;
+
+    const sortColumn = sortColumns[sortBy] ?? sortColumns.createdAt;
+    const direction = orderBy.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    const pageNum = Math.max(1, Number(page) || 1);
+    const take = Math.max(1, Math.min(100, Number(limit) || 20));
+
+    query
+      .orderBy(sortColumn, direction)
+      .skip((pageNum - 1) * take)
+      .take(take);
+
+    return query.getManyAndCount();
   }
+
 
   findById(id: string): Promise<User | null> {
     return this.userRepository.findOne({
