@@ -2,7 +2,8 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { toNodeHandler } from '@modelcontextprotocol/node';
-import { mcpHandler } from './modules/mcp/mcp.handler';
+import { createMcpHttpHandler } from './modules/mcp/mcp.handler';
+import { McpService } from './modules/mcp/mcp.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,7 +16,9 @@ async function bootstrap() {
     }),
   );
 
-  app.use('/mcp', toNodeHandler(mcpHandler));
+  const mcpService = app.get(McpService);
+
+  app.use('/mcp', toNodeHandler(createMcpHttpHandler(mcpService)));
 
   await app.listen(process.env.PORT ?? 3000);
 }

@@ -1,5 +1,6 @@
-
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { createMcpServer } from './mcp.server';
+import { McpService } from './mcp.service';
 
-export const mcpHandler = createMcpHandler(() => createMcpServer());
+export function createMcpHttpHandler(mcpService: McpService) {
+  return createMcpHandler(() => mcpService.getServer());
+}
