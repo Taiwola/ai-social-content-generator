@@ -31,6 +31,7 @@ import type { Response } from 'express';
 import { AccessTokenGuard, type AuthenticatedRequest } from './guard/access-token.guard';
 import { RequireScopes } from './decorator/require-scope.decorator';
 import { ScopesGuard } from './guard/scopes.guard';
+import { CreateUserDto } from '../users/dto/create-user.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -39,6 +40,12 @@ export class AuthController {
   @Post()
   create(@Body() createAuthDto: CreateAuthDto) {
     return this.authService.create(createAuthDto);
+  }
+
+
+  @Post('register')
+  register(@Body() data: CreateUserDto) {
+    return this.authService.register(data);
   }
 
   @Post('challenge')

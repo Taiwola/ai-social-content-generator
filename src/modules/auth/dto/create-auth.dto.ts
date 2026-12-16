@@ -1,9 +1,12 @@
 import {
     Equals,
+    IsEmail,
     IsIn,
     IsNotEmpty,
     IsString,
     Matches,
+    MaxLength,
+    MinLength,
     ValidateIf,
 } from 'class-validator';
 
@@ -59,6 +62,19 @@ export class AuthorizationRequestDto {
     @IsString()
     @Equals('S256')
     code_challenge_method!: string;
+}
+
+
+export class LoginDto {
+  @IsEmail()
+  @IsNotEmpty()
+  email!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(8)
+  @MaxLength(128)
+  password!: string;
 }
 
 

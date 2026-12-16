@@ -18,8 +18,8 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @Column({ name: 'password_hash', nullable: true, select: false })
-  passwordHash!: string | null;
+  @Column({ name: "password_hash", nullable: true, select: false })
+  passwordHash?: string;
 
   @Column({ name: 'first_name' })
   firstName!: string;
