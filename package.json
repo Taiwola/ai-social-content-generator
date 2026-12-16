@@ -24,6 +24,9 @@
     "migration:revert": "npm run typeorm -- migration:revert -d database/database-source.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/express": "^2.0.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.0.1",
