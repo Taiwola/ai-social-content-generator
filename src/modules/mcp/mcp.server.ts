@@ -1,5 +1,6 @@
 
 import { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 
 export function createMcpServer(): McpServer {
   const server = new McpServer({
@@ -25,6 +26,47 @@ export function createMcpServer(): McpServer {
       ],
     }),
   );
+
+  server.registerTool(
+    'get_user_profile',
+    {
+      description: 'Retrieves a user profile using the supplied user ID.',
+      inputSchema: z.object({
+        userId: z.string().min(1).max(100).describe('The ID of the user to retrieve'),
+        includeEmail: z.boolean().optional().default(false),
+      }),
+      outputSchema: z.object({
+        userId: z.string(),
+        name: z.string(),
+        email: z.string().optional(),
+      }),
+
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ userId, includeEmail }) => {
+      const profile = {
+        userId,
+        name: 'John Doe',
+        ...(includeEmail && { email: 'john@example.com' }),
+      };
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(profile),
+          },
+        ],
+        structuredContent: profile,
+      };
+    },
+  );
+
 
   return server;
 }
