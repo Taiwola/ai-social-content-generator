@@ -10,6 +10,7 @@ import { GoogleAuthModule } from './modules/google-auth/google-auth.module';
 import databaseConfig from './config/database.config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import redisConfig from './config/redis.config';
+import { McpModule } from './modules/mcp/mcp.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import redisConfig from './config/redis.config';
     UsersModule,
     OAuthClientModule,
     GoogleAuthModule,
+    McpModule
   ],
   controllers: [AppController],
   providers: [AppService],
