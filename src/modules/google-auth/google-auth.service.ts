@@ -95,10 +95,10 @@ export class GoogleAuthService {
         codeVerifier: string,
     ) {
         const oauth2Client = this.createOAuth2Client();
-        const { tokens } = await oauth2Client.getToken({
-            code,
-            codeVerifier,
-        });
+        const { tokens } = await this.handleGoogleProviderRequest(
+            () => oauth2Client.getToken({ code, codeVerifier }),
+            'Google authorization code exchange failed',
+        );
 
         return tokens;
     }
@@ -114,17 +114,23 @@ export class GoogleAuthService {
             version: 'v2',
         });
 
-        const { data } = await oauth2.userinfo.get();
+        const { data } = await this.handleGoogleProviderRequest(
+            () => oauth2.userinfo.get(),
+            'Unable to retrieve Google user information',
+        );
 
         return data;
     }
 
     async verifyIdToken(idToken: string) {
         const oauth2Client = this.createOAuth2Client();
-        return oauth2Client.verifyIdToken({
-            idToken,
-            audience: process.env.GOOGLE_CLIENT_ID,
-        });
+        return this.handleGoogleProviderRequest(
+            () => oauth2Client.verifyIdToken({
+                idToken,
+                audience: process.env.GOOGLE_CLIENT_ID,
+            }),
+            'Google identity verification failed',
+        );
     }
 
     async getLinkedGoogleAccount(userId: string): Promise<GoogleAccount | undefined> {
@@ -153,7 +159,10 @@ export class GoogleAuthService {
             refresh_token: refreshToken,
         });
 
-        const { credentials } = await oauth2Client.refreshAccessToken();
+        const { credentials } = await this.handleGoogleProviderRequest(
+            () => oauth2Client.refreshAccessToken(),
+            'Google access token refresh failed',
+        );
 
         if (!credentials.access_token) {
             throw new BadGatewayException('Google did not return a new access token');
@@ -162,7 +171,7 @@ export class GoogleAuthService {
         const account = await this.getLinkedGoogleAccount(userId);
 
         if (!account) {
-            throw new Error('No Google account is linked to this user');
+            throw new NotFoundException('No Google account is linked to this user');
         }
 
         await this.saveGoogleAccount(
@@ -226,13 +235,27 @@ export class GoogleAuthService {
             ? this.tokenEncryption.decrypt(account.refreshToken)
             : this.tokenEncryption.decrypt(account.accessToken);
 
-        await oauth2Client.revokeToken(token);
+        await this.handleGoogleProviderRequest(
+            () => oauth2Client.revokeToken(token),
+            'Google token revocation failed',
+        );
 
         await this.accountStorage.deleteByUserId(userId);
 
         return {
             message: 'Google account disconnected successfully',
         };
+    }
+
+    private async handleGoogleProviderRequest<T>(
+        request: () => Promise<T>,
+        safeMessage: string,
+    ): Promise<T> {
+        try {
+            return await request();
+        } catch {
+            throw new BadGatewayException(safeMessage);
+        }
     }
 
     private generateCodeChallenge(verifier: string): string {
