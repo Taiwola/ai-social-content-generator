@@ -40,7 +40,6 @@ export class McpService implements OnModuleInit {
                 description: 'Retrieves a user profile using the supplied user ID.',
                 inputSchema: z.object({
                     userId: z.string()
-                        .regex(/^\d+$/, 'User ID must contain only digits')
                         .max(100),
                 }),
                 annotations: {
@@ -51,7 +50,7 @@ export class McpService implements OnModuleInit {
                 },
             },
             async ({ userId }) => {
-                const user = this.usersService.findOne(Number(userId));
+                const user = this.usersService.findById(userId);
 
                 return {
                     content: [
