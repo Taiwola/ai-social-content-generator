@@ -12,6 +12,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import redisConfig from './config/redis.config';
 import { McpModule } from './modules/mcp/mcp.module';
 import { JwtModule } from '@nestjs/jwt';
+import { PostsModule } from './modules/posts/posts.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { JwtModule } from '@nestjs/jwt';
         },
       }),
     }),
+    PostsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
