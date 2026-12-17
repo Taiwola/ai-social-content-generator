@@ -4,21 +4,40 @@ import { UsersService } from '../users/users.service';
 import { z } from 'zod';
 import { authContext } from '../auth/context/auth.context';
 import { User } from '../users/entities/user.entity';
+import { PostsService } from '../posts/posts.service';
 
 @Injectable()
 export class McpService implements OnModuleInit {
     private readonly server: McpServer;
 
-    constructor(private readonly usersService: UsersService) {
+    constructor(
+        private readonly usersService: UsersService,
+        private readonly postsService: PostsService
+    ) {
         this.server = new McpServer({
             name: 'ai-content',
             version: '0.0.1',
         });
     }
 
-
-
     private registerTools(): void {
+
+        const createPostSchema = z.object({
+            title: z.string().min(1).max(150),
+            content: z.string().min(1),
+        });
+
+
+        const updateUserProfileSchema = z.object({
+            firstName: z.string().min(1).optional(),
+            lastName: z.string().min(1).optional(),
+        }).refine(
+            (data) => data.firstName !== undefined || data.lastName !== undefined,
+            {
+                message: 'At least one profile field must be provided.',
+            },
+        );
+
         this.server.registerTool(
             'get_application_info',
             {
@@ -101,15 +120,6 @@ export class McpService implements OnModuleInit {
             },
         );
 
-        const updateUserProfileSchema = z.object({
-            firstName: z.string().min(1).optional(),
-            lastName: z.string().min(1).optional(),
-        }).refine(
-            (data) => data.firstName !== undefined || data.lastName !== undefined,
-            {
-                message: 'At least one profile field must be provided.',
-            },
-        );
         this.server.registerTool(
             'update_user_profile',
             {
@@ -178,6 +188,57 @@ export class McpService implements OnModuleInit {
                 };
             }
         );
+
+
+        this.server.registerTool(
+            'create_post',
+            {
+                description: 'Creates a post for the authenticated user.',
+                inputSchema: createPostSchema.shape,
+                annotations: {
+                    readOnlyHint: false,
+                    destructiveHint: false,
+                    idempotentHint: false,
+                    openWorldHint: false,
+                },
+            },
+            async ({ title, content }) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authentication context is unavailable.',
+                            },
+                        ],
+                    };
+                }
+
+                const post = await this.postsService.create({
+                    title,
+                    content,
+                    userId: context.userId,
+                });
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify({
+                                id: post.id,
+                                title: post.title,
+                                content: post.content,
+                                userId: post.userId,
+                            }),
+                        },
+                    ],
+                };
+            },
+        );
+        
     }
 
 

@@ -46,7 +46,7 @@ import { REFRESH_TOKEN_STORAGE } from '@/services/jsonStorageService/refresh-tok
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
-          expiresIn: '15m',
+          expiresIn: '7h',
         },
       }),
     }),

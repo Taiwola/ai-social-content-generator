@@ -84,7 +84,7 @@ export class AuthService {
     return {
       accessToken,
       tokenType: 'Bearer',
-      expiresIn: 900,
+      expiresIn: 25200,
     };
   }
 
@@ -349,7 +349,7 @@ export class AuthService {
     authorizationCode: Pick<AuthorizationCode, 'client_id' | 'user_id' | 'scope'>,
   ): Promise<{ access_token: string; expires_at: string }> {
     const accessToken = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 7 * 60 * 60 * 1000);
 
     await this.accessTokenStorage.createAccessToken({
       token_hash: this.hashValue(accessToken),
