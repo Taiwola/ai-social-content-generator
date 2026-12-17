@@ -1,8 +1,22 @@
-export interface OAuthClient {
-    client_id: string
-    client_name: string
-    client_type: 'public' | 'confidential'
-    redirect_uris: string[]
-    allowed_scopes: string[]
-    is_active: boolean
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+
+@Entity('oauth_clients')
+export class OAuthClient {
+  @PrimaryColumn()
+  client_id!: string;
+
+  @Column()
+  client_name!: string;
+
+  @Column()
+  client_type!: 'public' | 'confidential';
+
+  @Column('text', { array: true })
+  redirect_uris!: string[];
+
+  @Column('text', { array: true })
+  allowed_scopes!: string[];
+
+  @Column({ default: true })
+  is_active!: boolean;
 }

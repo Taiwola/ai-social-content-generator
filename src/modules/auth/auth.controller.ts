@@ -26,9 +26,7 @@ import {
   TokenRequestDto,
 } from './dto/create-auth.dto';
 import type { UpdateAuthDto } from './dto/update-auth.dto';
-import { AuthGuard } from './guard/auth.guard';
-import { type RequestWithMockUser } from './middleware/mock-auth.middleware';
-import type { Response } from 'express';
+import type { Response, Request } from 'express';
 import { AccessTokenGuard, type AuthenticatedRequest } from './guard/access-token.guard';
 import { RequireScopes } from './decorator/require-scope.decorator';
 import { ScopesGuard } from './guard/scopes.guard';
@@ -132,12 +130,12 @@ export class AuthController {
 
 
 
-  @UseGuards(AuthGuard)
+  @UseGuards(JwtAuthGuard)
   @Post('oauth/authorize/:id/consent')
   async decideConsent(
     @Param('id', ParseUUIDPipe) pendingAuthorizationId: string,
     @Body() body: ConsentDecisionDto,
-    @Req() req: RequestWithMockUser,
+    @Req() req: Request & { user: AuthenticatedUser },
     @Res() res: Response,
   ) {
     const userId = req.user!.id;
@@ -175,9 +173,12 @@ export class AuthController {
     return user;
   }
 
-  @UseGuards(AuthGuard)
+  @UseGuards(JwtAuthGuard)
   @Get('oauth/authorize')
-  async authorize(@Query() input: AuthorizationRequestDto, @Req() req: RequestWithMockUser) {
+  async authorize(
+    @Query() input: AuthorizationRequestDto,
+    @Req() req: Request & { user: AuthenticatedUser },
+  ) {
     const userId = req.user!.id;
     const pendingAuthorizationId =
       await this.authService.createPendingAuthorization(input, userId);

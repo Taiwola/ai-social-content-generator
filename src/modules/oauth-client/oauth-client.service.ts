@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { OAuthClient } from './entities/oauth-client.entity';
 import { OAuthClientQueryFilter } from './interface/query-filter';
 import { randomBytes } from 'node:crypto';
@@ -6,44 +8,51 @@ import { CreateOAuthClientDto } from './dto/create-oauth-client.dto';
 
 @Injectable()
 export class OAuthClientService implements IService<OAuthClient, OAuthClientQueryFilter> {
-    private readonly oauthClients: OAuthClient[] = [];
+    constructor(
+        @InjectRepository(OAuthClient)
+        private readonly oauthClientRepository: Repository<OAuthClient>,
+    ) { }
 
     async create(data: CreateOAuthClientDto): Promise<OAuthClient> {
-        const client: OAuthClient = {
+        const client = this.oauthClientRepository.create({
             client_id: randomBytes(16).toString('hex'),
             client_name: data.client_name.trim(),
             client_type: data.client_type,
             redirect_uris: data.redirect_uris.map((uri) => uri.trim()),
             allowed_scopes: data.allowed_scopes.map((scope) => scope.trim()),
             is_active: true,
-        };
+        });
 
-        this.oauthClients.push(client);
-        return client;
+        return this.oauthClientRepository.save(client);
     }
 
     find(filter: OAuthClientQueryFilter): Promise<[OAuthClient[], number]> {
-        throw new Error('Method not implemented.');
+        return this.oauthClientRepository.findAndCount({ where: filter });
     }
 
     findById(id: string): Promise<OAuthClient | null> {
-        throw new Error('Method not implemented.');
+        return this.oauthClientRepository.findOneBy({ client_id: id });
     }
 
     async findOne(filter: OAuthClientQueryFilter): Promise<OAuthClient | null> {
-        return this.oauthClients.find((client) => this.matchesFilter(client, filter)) ?? null;
+        return this.oauthClientRepository.findOne({ where: filter });
     }
 
     async exists(filter: OAuthClientQueryFilter): Promise<boolean> {
-        return this.oauthClients.some((client) => this.matchesFilter(client, filter));
+        return this.oauthClientRepository.exists({ where: filter });
     }
 
-    update(entity: OAuthClient, data: unknown): Promise<OAuthClient | null> {
-        throw new Error('Method not implemented.');
+    async update(entity: OAuthClient, data: unknown): Promise<OAuthClient | null> {
+        const updatedClient = this.oauthClientRepository.merge(
+            entity,
+            data as Partial<OAuthClient>,
+        );
+        return this.oauthClientRepository.save(updatedClient);
     }
 
-    remove(filter: OAuthClientQueryFilter): Promise<number> {
-        throw new Error('Method not implemented.');
+    async remove(filter: OAuthClientQueryFilter): Promise<number> {
+        const result = await this.oauthClientRepository.delete(filter);
+        return result.affected ?? 0;
     }
 
     async validateRedirectUri(clientId: string, redirectUri: string): Promise<boolean> {
@@ -61,17 +70,4 @@ export class OAuthClientService implements IService<OAuthClient, OAuthClientQuer
         }
         return scopes.every((scope) => client.allowed_scopes.includes(scope));
     }
-
-    private matchesFilter(
-        client: OAuthClient,
-        filter: OAuthClientQueryFilter,
-    ): boolean {
-        return (
-            (filter.client_id === undefined || client.client_id === filter.client_id) &&
-            (filter.client_name === undefined || client.client_name === filter.client_name) &&
-            (filter.client_type === undefined || client.client_type === filter.client_type) &&
-            (filter.is_active === undefined || client.is_active === filter.is_active)
-        );
-    }
-
 }

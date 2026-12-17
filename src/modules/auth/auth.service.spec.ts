@@ -15,6 +15,13 @@ import { PENDING_AUTHORIZATION_STORAGE } from '../../services/jsonStorageService
 import { REFRESH_TOKEN_STORAGE } from '../../services/jsonStorageService/refresh-token-storage.interface';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
 import type { OAuthClient } from '../oauth-client/entities/oauth-client.entity';
+import { UsersService } from '../users/users.service';
+import { JwtService } from '@nestjs/jwt';
+
+const authDependencies = [
+  { provide: UsersService, useValue: {} },
+  { provide: JwtService, useValue: { signAsync: jest.fn() } },
+];
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -63,6 +70,7 @@ describe('AuthService', () => {
             ),
           },
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -304,6 +312,7 @@ describe('AuthService refresh-token rotation race', () => {
             }),
           },
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -458,6 +467,7 @@ describe('AuthService access-token validation', () => {
           provide: OAuthClientService,
           useValue: {},
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -539,6 +549,7 @@ describe('AuthService consent lookup', () => {
           provide: OAuthClientService,
           useValue: oauthClientService,
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -646,6 +657,7 @@ describe('AuthService decideConsent', () => {
           provide: OAuthClientService,
           useValue: {},
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -775,6 +787,7 @@ describe('AuthService token exchange', () => {
             validateScopes: jest.fn().mockResolvedValue(true),
           },
         },
+        ...authDependencies,
         AuthService,
       ],
     }).compile();
@@ -884,6 +897,7 @@ describe('AuthService token exchange', () => {
 
       module = await Test.createTestingModule({
         providers: [
+          ...authDependencies,
           AuthService,
           {
             provide: AUTHORIZATION_CODE_STORAGE,

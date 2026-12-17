@@ -15,6 +15,8 @@ export class McpService implements OnModuleInit {
         });
     }
 
+
+
     private registerTools(): void {
         this.server.registerTool(
             'get_application_info',
@@ -60,6 +62,19 @@ export class McpService implements OnModuleInit {
                         ],
                     };
                 }
+
+                if (!this.hasRequiredScope('profile:read')) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Insufficient permissions. Required scope: profile:read',
+                            },
+                        ],
+                    };
+                }
+
                 const user = await this.usersService.findById(context.userId);
 
                 if (!user) {
@@ -84,6 +99,99 @@ export class McpService implements OnModuleInit {
                 };
             },
         );
+
+        const updateUserProfileSchema = z.object({
+            firstName: z.string().min(1).optional(),
+            lastName: z.string().min(1).optional(),
+        }).refine(
+            (data) => data.firstName !== undefined || data.lastName !== undefined,
+            {
+                message: 'At least one profile field must be provided.',
+            },
+        );
+        this.server.registerTool(
+            'update_user_profile',
+            {
+                description: 'Updates the authenticated user first name and last name.',
+                inputSchema: updateUserProfileSchema.shape,
+                annotations: {
+                    readOnlyHint: false,
+                    destructiveHint: false,
+                    idempotentHint: true,
+                    openWorldHint: false,
+                },
+            },
+            async ({ firstName, lastName }) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authentication context is unavailable.',
+                            },
+                        ],
+                    };
+                }
+
+                if (!this.hasRequiredScope('profile:write')) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Insufficient permissions. Required scope: profile:write',
+                            },
+                        ],
+                    };
+                }
+
+                const user = await this.usersService.findById(context.userId);
+
+                if (!user) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authenticated user no longer exists.',
+                            },
+                        ],
+                    };
+                }
+
+                const updatedUser = await this.usersService.update(user, {
+                    firstName,
+                    lastName,
+                });
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(updatedUser),
+                        },
+                    ],
+                };
+            }
+        );
+    }
+
+
+    private hasRequiredScope(requiredScope: string): boolean {
+        const context = authContext.getStore();
+
+        if (!context) {
+            return false;
+        }
+
+        if (!context.clientId) {
+            return true;
+        }
+
+        return context.scope?.includes(requiredScope) ?? false;
     }
 
     getServer(): McpServer {

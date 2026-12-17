@@ -8,7 +8,12 @@ describe('OAuthClientController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OAuthClientController],
-      providers: [OAuthClientService],
+      providers: [
+        {
+          provide: OAuthClientService,
+          useValue: {},
+        },
+      ],
     }).compile();
 
     controller = module.get<OAuthClientController>(OAuthClientController);

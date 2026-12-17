@@ -389,8 +389,6 @@ export class AuthService {
         scope: [...scopes],
         created_at: new Date().toISOString(),
         expires_at: expiresAt,
-        revoked_at: null,
-        replaced_by: null,
       });
     });
 
@@ -433,8 +431,6 @@ export class AuthService {
       scope: [...existingToken.scope],
       created_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
-      revoked_at: null,
-      replaced_by: null,
     };
 
     const rotated = await this.refreshTokenStorage.rotateRefreshToken(hashValue, clientId, newToken);

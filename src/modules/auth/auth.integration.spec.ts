@@ -1,13 +1,8 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { join } from 'node:path';
-import { unlink } from 'node:fs/promises';
 
 import { AuthModule } from './auth.module';
-import {
-    REFRESH_TOKEN_STORAGE_PATH,
-} from '../../services/jsonStorageService/jsonStorage.module';
 import { createHash } from 'node:crypto';
 import { AuthService } from './auth.service';
 import { OAuthClientService } from '../oauth-client/oauth-client.service';
@@ -24,7 +19,6 @@ import databaseConfig from '../../config/database.config';
 import type {
     AccessTokenStorage,
 } from '../../services/jsonStorageService/access-token-storage.interface';
-import { ACCESS_TOKEN_STORAGE_PATH } from '../../services/jsonStorageService/jsonStorage.module';
 
 describe('Auth integration environment', () => {
     let app: INestApplication;
@@ -39,18 +33,6 @@ describe('Auth integration environment', () => {
 
     let accessTokenStorage: AccessTokenStorage;
 
-    const testStoragePath = join(
-        process.cwd(),
-        '.temp',
-        'refresh-tokens.integration-test.json',
-    );
-
-    const testAccessTokenStoragePath = join(
-        process.cwd(),
-        '.temp',
-        'access-tokens.integration-test.json',
-    );
-
     beforeAll(async () => {
         const moduleBuilder = Test.createTestingModule({
             imports: [
@@ -64,12 +46,7 @@ describe('Auth integration environment', () => {
             ],
         });
 
-        testingModule = await moduleBuilder
-            .overrideProvider(REFRESH_TOKEN_STORAGE_PATH)
-            .useValue(testStoragePath)
-            .overrideProvider(ACCESS_TOKEN_STORAGE_PATH)
-            .useValue(testAccessTokenStoragePath)
-            .compile();
+        testingModule = await moduleBuilder.compile();
 
 
 
@@ -112,8 +89,6 @@ describe('Auth integration environment', () => {
 
     afterAll(async () => {
         await app.close();
-        await unlink(testStoragePath).catch(() => undefined);
-        await unlink(testAccessTokenStoragePath).catch(() => undefined);
     });
 
 

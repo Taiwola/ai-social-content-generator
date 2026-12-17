@@ -7,6 +7,6 @@ export interface RefreshToken {
     scope: string[];
     created_at: string;
     expires_at: string;
-    revoked_at: string | null;
-    replaced_by: string | null;
+    revoked_at?: string;
+    replaced_by?: string;
 }

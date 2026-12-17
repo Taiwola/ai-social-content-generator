@@ -19,12 +19,29 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccessToken } from './entities/token.entity';
 import { ACCESS_TOKEN_STORAGE } from '@/services/jsonStorageService/access-token-storage.interface';
 import { TypeOrmAccessTokenStorageService } from './services/typeorm-access-token-storage.service';
+import { OAuthAuthorizationCode } from './entities/oauth-authorization-code.entity';
+import { OAuthPendingAuthorization } from './entities/oauth-pending-authorization.entity';
+import { OAuthRefreshToken } from './entities/oauth-refresh-token.entity';
+import {
+  TypeOrmAuthorizationCodeStorageService,
+  TypeOrmPendingAuthorizationStorageService,
+  TypeOrmRefreshTokenStorageService,
+} from './services/typeorm-oauth-storage.service';
+import { AUTHORIZATION_CODE_STORAGE } from '@/services/jsonStorageService/authorization-code-storage.interface';
+import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
+import { REFRESH_TOKEN_STORAGE } from '@/services/jsonStorageService/refresh-token-storage.interface';
 
 @Module({
   imports: [
     OAuthClientModule,
-    TypeOrmModule.forFeature([AccessToken]),
-    UsersModule, JwtModule.registerAsync({
+    TypeOrmModule.forFeature([
+      AccessToken,
+      OAuthAuthorizationCode,
+      OAuthPendingAuthorization,
+      OAuthRefreshToken,
+    ]),
+    UsersModule,
+    JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SECRET'),
@@ -32,7 +49,8 @@ import { TypeOrmAccessTokenStorageService } from './services/typeorm-access-toke
           expiresIn: '15m',
         },
       }),
-    }),],
+    }),
+  ],
   controllers: [AuthController],
   providers: [
     AuthService,
@@ -41,10 +59,24 @@ import { TypeOrmAccessTokenStorageService } from './services/typeorm-access-toke
     JwtStrategy,
     JwtAuthMiddleware,
     TypeOrmAccessTokenStorageService,
-    UsersModule,
+    TypeOrmAuthorizationCodeStorageService,
+    TypeOrmPendingAuthorizationStorageService,
+    TypeOrmRefreshTokenStorageService,
     {
       provide: ACCESS_TOKEN_STORAGE,
       useExisting: TypeOrmAccessTokenStorageService,
+    },
+    {
+      provide: AUTHORIZATION_CODE_STORAGE,
+      useExisting: TypeOrmAuthorizationCodeStorageService,
+    },
+    {
+      provide: PENDING_AUTHORIZATION_STORAGE,
+      useExisting: TypeOrmPendingAuthorizationStorageService,
+    },
+    {
+      provide: REFRESH_TOKEN_STORAGE,
+      useExisting: TypeOrmRefreshTokenStorageService,
     },
   ],
   exports: [JwtAuthMiddleware]
@@ -53,16 +85,15 @@ export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(MockAuthMiddleware)
-      .forRoutes({ path: 'auth/oauth/authorize', method: RequestMethod.GET }, {
-        path: 'auth/oauth/authorize/:id/consent',
-        method: RequestMethod.POST,
-      },
-        {
-          path: 'auth/google',
-          method: RequestMethod.GET,
-        },
-        { path: 'auth/google/refresh', method: RequestMethod.GET },
-        { path: 'auth/google/disconnect', method: RequestMethod.DELETE },
-      );
+      .forRoutes({
+        path: 'auth/google',
+        method: RequestMethod.GET,
+      }, {
+        path: 'auth/google/refresh',
+        method: RequestMethod.GET,
+      }, {
+        path: 'auth/google/disconnect',
+        method: RequestMethod.DELETE,
+      });
   }
 }
