@@ -349,22 +349,21 @@ export class AuthService {
     authorizationCode: Pick<AuthorizationCode, 'client_id' | 'user_id' | 'scope'>,
   ): Promise<{ access_token: string; expires_at: string }> {
     const accessToken = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
-    await this.accessTokenStorage.updateAccessTokens((records) => {
-      records.push({
-        id: randomUUID(),
-        token_hash: this.hashValue(accessToken),
-        client_id: authorizationCode.client_id,
-        user_id: authorizationCode.user_id,
-        scope: [...authorizationCode.scope],
-        issued_at: new Date().toISOString(),
-        expires_at: expiresAt,
-        revoked_at: null,
-      });
+    await this.accessTokenStorage.createAccessToken({
+      token_hash: this.hashValue(accessToken),
+      client_id: authorizationCode.client_id,
+      user_id: authorizationCode.user_id,
+      scope: [...authorizationCode.scope],
+      expires_at: expiresAt,
+      revoked_at: null,
     });
 
-    return { access_token: accessToken, expires_at: expiresAt };
+    return {
+      access_token: accessToken,
+      expires_at: expiresAt.toISOString(),
+    };
   }
 
   async revokeAccessToken(accessToken: string, clientId: string): Promise<void> {
@@ -506,8 +505,8 @@ export class AuthService {
     if (
       !token ||
       token.revoked_at !== null ||
-      !Number.isFinite(Date.parse(token.expires_at)) ||
-      Date.parse(token.expires_at) <= Date.now()
+      !Number.isFinite(token.expires_at.getTime()) ||
+      token.expires_at.getTime() <= Date.now()
     ) {
       throw new BadRequestException(
         'Access token is invalid, expired, or revoked',

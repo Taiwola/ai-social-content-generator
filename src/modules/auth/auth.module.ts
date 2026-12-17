@@ -15,19 +15,38 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthMiddleware } from './middleware/jwt-auth.middleware';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccessToken } from './entities/token.entity';
+import { ACCESS_TOKEN_STORAGE } from '@/services/jsonStorageService/access-token-storage.interface';
+import { TypeOrmAccessTokenStorageService } from './services/typeorm-access-token-storage.service';
 
 @Module({
-  imports: [OAuthClientModule, UsersModule, JwtModule.registerAsync({
-    inject: [ConfigService],
-    useFactory: (configService: ConfigService) => ({
-      secret: configService.getOrThrow<string>('JWT_SECRET'),
-      signOptions: {
-        expiresIn: '15m',
-      },
-    }),
-  }),],
+  imports: [
+    OAuthClientModule,
+    TypeOrmModule.forFeature([AccessToken]),
+    UsersModule, JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>('JWT_SECRET'),
+        signOptions: {
+          expiresIn: '15m',
+        },
+      }),
+    }),],
   controllers: [AuthController],
-  providers: [AuthService, AccessTokenGuard, ScopesGuard, JwtStrategy, JwtAuthMiddleware],
+  providers: [
+    AuthService,
+    AccessTokenGuard,
+    ScopesGuard,
+    JwtStrategy,
+    JwtAuthMiddleware,
+    TypeOrmAccessTokenStorageService,
+    UsersModule,
+    {
+      provide: ACCESS_TOKEN_STORAGE,
+      useExisting: TypeOrmAccessTokenStorageService,
+    },
+  ],
   exports: [JwtAuthMiddleware]
 })
 export class AuthModule implements NestModule {

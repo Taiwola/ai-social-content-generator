@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { join } from 'node:path';
-import { ACCESS_TOKEN_STORAGE } from './access-token-storage.interface';
+
 import { AUTHORIZATION_CODE_STORAGE } from './authorization-code-storage.interface';
-import { JsonAccessTokenStorageService } from './json-access-token-storage.service';
 import { JsonStorageService } from './jsonStorage.service';
 import { PENDING_AUTHORIZATION_STORAGE } from './pending-authorization-storage.interface';
 import { JsonPendingAuthorizationStorageService } from './json-pending-authorization-storage.service';
@@ -10,7 +9,6 @@ import { REFRESH_TOKEN_STORAGE } from './refresh-token-storage.interface';
 import { JsonRefreshTokenStorageService } from './json-refresh-token-storage.service';
 
 export const AUTH_STORAGE_PATH = 'AUTH_STORAGE_PATH';
-export const ACCESS_TOKEN_STORAGE_PATH = 'ACCESS_TOKEN_STORAGE_PATH';
 export const PENDING_AUTHORIZATION_STORAGE_PATH =
   'PENDING_AUTHORIZATION_STORAGE_PATH';
 export const REFRESH_TOKEN_STORAGE_PATH = 'REFRESH_TOKEN_STORAGE_PATH';
@@ -29,20 +27,6 @@ export const REFRESH_TOKEN_STORAGE_PATH = 'REFRESH_TOKEN_STORAGE_PATH';
     {
       provide: AUTHORIZATION_CODE_STORAGE,
       useExisting: JsonStorageService,
-    },
-    {
-      provide: ACCESS_TOKEN_STORAGE_PATH,
-      useValue: join(process.cwd(), '.temp', 'access-tokens.json'),
-    },
-    {
-      provide: JsonAccessTokenStorageService,
-      useFactory: (storagePath: string) =>
-        new JsonAccessTokenStorageService(storagePath),
-      inject: [ACCESS_TOKEN_STORAGE_PATH],
-    },
-    {
-      provide: ACCESS_TOKEN_STORAGE,
-      useExisting: JsonAccessTokenStorageService,
     },
     {
       provide: PENDING_AUTHORIZATION_STORAGE_PATH,
@@ -75,9 +59,8 @@ export const REFRESH_TOKEN_STORAGE_PATH = 'REFRESH_TOKEN_STORAGE_PATH';
   ],
   exports: [
     AUTHORIZATION_CODE_STORAGE,
-    ACCESS_TOKEN_STORAGE,
     PENDING_AUTHORIZATION_STORAGE,
     REFRESH_TOKEN_STORAGE,
   ],
 })
-export class JsonStorageModule {}
+export class JsonStorageModule { }

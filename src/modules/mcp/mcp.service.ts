@@ -50,9 +50,29 @@ export class McpService implements OnModuleInit {
                 const context = authContext.getStore();
 
                 if (!context) {
-                    throw new Error('Authentication context is unavailable');
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authentication context is unavailable.',
+                            },
+                        ],
+                    };
                 }
                 const user = await this.usersService.findById(context.userId);
+
+                if (!user) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authenticated user no longer exists.',
+                            },
+                        ],
+                    };
+                }
 
                 return {
                     content: [
