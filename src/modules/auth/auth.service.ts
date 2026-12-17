@@ -410,8 +410,8 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired refresh token');
     }
 
-    if (existingToken.revoked_at !== null) {
-      if (existingToken.replaced_by !== null) {
+    if (existingToken.revoked_at) {
+      if (existingToken.replaced_by) {
         await this.refreshTokenStorage.revokeTokenFamily(
           existingToken.family_id,
         );
@@ -440,8 +440,8 @@ export class AuthService {
 
       if (
         currentToken &&
-        currentToken.revoked_at !== null &&
-        currentToken.replaced_by !== null
+        currentToken.revoked_at &&
+        currentToken.replaced_by
       ) {
         await this.refreshTokenStorage.revokeTokenFamily(
           currentToken.family_id,

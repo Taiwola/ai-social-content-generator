@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { UsersService } from '../users/users.service';
 import { z } from 'zod';
 import { authContext } from '../auth/context/auth.context';
+import { User } from '../users/entities/user.entity';
 
 @Injectable()
 export class McpService implements OnModuleInit {
@@ -93,7 +94,7 @@ export class McpService implements OnModuleInit {
                     content: [
                         {
                             type: 'text',
-                            text: JSON.stringify(user),
+                            text: JSON.stringify(this.serializeUserProfile(user)),
                         },
                     ],
                 };
@@ -171,12 +172,22 @@ export class McpService implements OnModuleInit {
                     content: [
                         {
                             type: 'text',
-                            text: JSON.stringify(updatedUser),
+                            text: JSON.stringify(this.serializeUserProfile(updatedUser)),
                         },
                     ],
                 };
             }
         );
+    }
+
+
+    private serializeUserProfile(user: User) {
+        return {
+            id: user.id,
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+        };
     }
 
 

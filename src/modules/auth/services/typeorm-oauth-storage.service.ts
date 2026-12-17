@@ -135,7 +135,7 @@ export class TypeOrmRefreshTokenStorageService implements RefreshTokenStorage {
         (record) =>
           record.token_hash === tokenHash && record.client_id === clientId,
       );
-      if (!token || token.revoked_at !== null) {
+      if (!token || token.revoked_at) {
         return false;
       }
       token.revoked_at = new Date().toISOString();
@@ -156,7 +156,7 @@ export class TypeOrmRefreshTokenStorageService implements RefreshTokenStorage {
       const now = Date.now();
       if (
         !token ||
-        token.revoked_at !== null ||
+        token.revoked_at ||
         !Number.isFinite(Date.parse(token.expires_at)) ||
         Date.parse(token.expires_at) <= now ||
         records.some(
@@ -182,7 +182,7 @@ export class TypeOrmRefreshTokenStorageService implements RefreshTokenStorage {
       let count = 0;
       const revokedAt = new Date().toISOString();
       for (const token of records) {
-        if (token.family_id === familyId && token.revoked_at === null) {
+        if (token.family_id === familyId && !token.revoked_at) {
           token.revoked_at = revokedAt;
           count++;
         }
@@ -243,16 +243,17 @@ function toRefreshToken(entity: OAuthRefreshToken): RefreshToken {
     ...entity,
     created_at: entity.created_at.toISOString(),
     expires_at: entity.expires_at.toISOString(),
-    revoked_at: entity.revoked_at?.toISOString() ?? undefined,
+    revoked_at: entity.revoked_at?.toISOString(),
+    replaced_by: entity.replaced_by,
   };
 }
 
 function toRefreshTokenEntity(record: RefreshToken): OAuthRefreshToken {
-
   return {
     ...record,
     created_at: new Date(record.created_at),
     expires_at: new Date(record.expires_at),
-    revoked_at: new Date(record.revoked_at!)
+    revoked_at: record.revoked_at ? new Date(record.revoked_at) : undefined,
+    replaced_by: record.replaced_by,
   };
 }
