@@ -1,127 +1,193 @@
-# ai-social-content-generator
+# AI Social Content Generator
 
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+A NestJS API for user accounts, OAuth 2.0 authorization, Google account linking, and an authenticated Model Context Protocol (MCP) endpoint.
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+## Features
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+- User registration and JWT login.
+- OAuth client registration and an authorization-code flow using PKCE (`S256`), one-time authorization codes, and refresh-token rotation.
+- Scope-protected OAuth profile endpoints. Supported scopes are `profile:read`, `profile:write`, `content:read`, and `content:write`.
+- Google OAuth account linking, token refresh, and disconnect. Google access and refresh tokens are encrypted at rest.
+- An MCP HTTP endpoint with `get_application_info` and authenticated `get_user_profile` tools.
+- PostgreSQL persistence for users and linked Google accounts; Redis-backed Google OAuth state; JSON-file storage for OAuth authorization and token records.
 
-## Description
+## Requirements
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js compatible with the versions in `package.json`.
+- PostgreSQL.
+- Redis.
+- Google OAuth credentials for Google account linking.
 
-## Project setup
+## Setup
+
+Install dependencies:
 
 ```bash
-$ npm install
+npm install
 ```
 
-## Authorization code challenge flow
+Create a `.env` file in the project root. `.env` is ignored by Git; do not commit credentials.
 
-1. Generate a PKCE verifier with `GET /auth/verifier`, then calculate its
-   SHA-256 base64url challenge.
-2. Create an authorization attempt with `POST /auth/challenge`:
+```dotenv
+PORT=3000
+JWT_SECRET=replace-with-a-long-random-secret
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=replace-me
+DB_DATABASE=ai_content
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_DB=0
+# Optional:
+# REDIS_PASSWORD=
+
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+GOOGLE_CALLBACK_URL=http://localhost:3000/auth/google/callback
+GOOGLE_TOKEN_ENCRYPTION_KEY=64-hexadecimal-characters
+```
+
+Generate a 32-byte encryption key and put its 64-character hexadecimal output in `GOOGLE_TOKEN_ENCRYPTION_KEY`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+The server loads configuration from `.env`. PostgreSQL schema synchronization is disabled; apply the migrations before starting the application:
+
+```bash
+npm run migration:run
+```
+
+## Run
+
+```bash
+# Start in development mode
+npm run start:dev
+
+# Build
+npm run build
+
+# Start the compiled application
+npm run start:prod
+```
+
+The API listens on port `3000` unless `PORT` is set.
+
+## API overview
+
+All routes below are relative to the API origin.
+
+### Users and login
+
+| Method | Route | Description |
+| --- | --- | --- |
+| `POST` | `/auth/register` | Register with `email`, `firstName`, `lastName`, and `password`. |
+| `POST` | `/auth/login` | Log in with email and password; returns a 15-minute bearer JWT. |
+| `GET` | `/auth/profile` | Return the authenticated JWT user's profile. |
+| `POST` | `/users` | Create a user. |
+| `GET` | `/users` | List users. |
+| `GET` | `/users/:id` | Get a user. |
+| `PATCH` | `/users/:id` | Update a user. |
+| `DELETE` | `/users/:id` | Delete a user. |
+
+Example registration and login:
+
+```bash
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"person@example.com","firstName":"Ada","lastName":"Lovelace","password":"change-this-password"}'
+
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"person@example.com","password":"change-this-password"}'
+```
+
+### OAuth 2.0
+
+Register an OAuth client with `POST /oauth-client`:
+
+```json
+{
+  "client_name": "Example application",
+  "client_type": "public",
+  "redirect_uris": ["http://localhost:4000/callback"],
+  "allowed_scopes": ["profile:read"]
+}
+```
+
+Use the returned `client_id` in the authorization flow:
+
+1. Generate a PKCE verifier with `GET /auth/verifier` and derive its SHA-256 base64url challenge.
+2. Request authorization with `GET /auth/oauth/authorize` using `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state`, `code_challenge`, and `code_challenge_method=S256`.
+3. Submit the user's decision to `POST /auth/oauth/authorize/:id/consent` with `{"decision":"approve"}` or `{"decision":"deny"}`. Approval redirects to the registered callback with a one-time code.
+4. Exchange the code at `POST /auth/oauth/token`:
 
    ```json
    {
-     "client_id": "demo-client",
-     "user_id": "user-123",
-     "code_challenge": "<S256 challenge>",
-     "code_challenge_method": "S256"
+     "grant_type": "authorization_code",
+     "client_id": "your-client-id",
+     "code": "authorization-code-from-callback",
+     "code_verifier": "the-original-pkce-verifier",
+     "redirect_uri": "http://localhost:4000/callback"
    }
    ```
 
-   The response contains a one-time `code` and `expires_at`. The server stores
-   the code's hash and attempt metadata in `.temp/authorization-codes.json`.
-   Codes expire after 10 minutes.
-3. Exchange it once with `POST /auth/verify-challenge`:
+   The response contains an access token and refresh token. Exchange a refresh token at the same endpoint with `grant_type: "refresh_token"` and `refresh_token`.
+5. Revoke tokens with `POST /auth/oauth/revoke` (access token) or `POST /auth/oauth/revoke-refresh` (refresh token).
 
-   ```json
-   {
-     "code": "<authorization code>",
-     "code_verifier": "<original PKCE verifier>"
-   }
-   ```
+OAuth profile endpoints include `GET /auth/oauth/me` (requires `profile:read`) and `PATCH /auth/oauth/me` (requires `profile:write`).
 
-## Compile and run the project
+### Google account linking
 
-```bash
-# development
-$ npm run start
+- `GET /auth/google` starts the Google OAuth flow and redirects to Google.
+- `GET /auth/google/callback` handles Google's callback.
+- `POST /auth/google/refresh` refreshes the linked account's access token.
+- `DELETE /auth/google/disconnect` revokes the token and disconnects the account.
 
-# watch mode
-$ npm run start:dev
+### MCP
 
-# production mode
-$ npm run start:prod
-```
+The MCP HTTP endpoint is mounted at `/mcp`. Send a bearer JWT in the `Authorization` header. The server currently exposes:
 
-## Run tests
+- `get_application_info` — basic application metadata.
+- `get_user_profile` — the authenticated user's profile.
+
+## Development notes
+
+The authorization-consent and Google-linking routes currently use `MockAuthMiddleware`, which assigns a fixed development user (`user-123`). Replace this with real user authentication before exposing those routes in production.
+
+## Migrations
 
 ```bash
-# unit tests
-$ npm run test
+# Apply migrations
+npm run migration:run
 
-# e2e tests
-$ npm run test:e2e
+# Revert the latest migration
+npm run migration:revert
 
-# test coverage
-$ npm run test:cov
+# Generate a migration (supply a name/path after --)
+npm run migration:generate -- database/migrations/DescribeChange
 ```
 
-## Deployment
+Migrations use the `DB_*` PostgreSQL settings in `.env`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Tests
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Run all Jest tests
+npm test
+
+# Run a focused test file or folder
+npm test -- --runInBand src/modules/google-auth
+
+# Run end-to-end tests
+npm run test:e2e
+
+# Generate coverage
+npm run test:cov
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Database integration tests require a test PostgreSQL database. Set `DB_TEST_DATABASE` in `.env` for the Google account storage integration test; keep it separate from `DB_DATABASE`. The authentication integration tests also require the configured Redis service. Run integration tests only against disposable test resources.

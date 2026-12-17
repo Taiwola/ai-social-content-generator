@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { McpServer } from '@modelcontextprotocol/server';
 import { UsersService } from '../users/users.service';
 import { z } from 'zod';
+import { authContext } from '../auth/context/auth.context';
 
 @Injectable()
 export class McpService implements OnModuleInit {
@@ -37,11 +38,7 @@ export class McpService implements OnModuleInit {
         this.server.registerTool(
             'get_user_profile',
             {
-                description: 'Retrieves a user profile using the supplied user ID.',
-                inputSchema: z.object({
-                    userId: z.string()
-                        .max(100),
-                }),
+                description: 'Retrieves the authenticated user profile.',
                 annotations: {
                     readOnlyHint: true,
                     destructiveHint: false,
@@ -49,8 +46,13 @@ export class McpService implements OnModuleInit {
                     openWorldHint: false,
                 },
             },
-            async ({ userId }) => {
-                const user = this.usersService.findById(userId);
+            async () => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    throw new Error('Authentication context is unavailable');
+                }
+                const user = await this.usersService.findById(context.userId);
 
                 return {
                     content: [

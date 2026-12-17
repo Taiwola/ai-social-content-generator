@@ -33,6 +33,8 @@ import { AccessTokenGuard, type AuthenticatedRequest } from './guard/access-toke
 import { RequireScopes } from './decorator/require-scope.decorator';
 import { ScopesGuard } from './guard/scopes.guard';
 import { CreateUserDto } from '../users/dto/create-user.dto';
+import { JwtAuthGuard } from './guard/jwt.guard';
+import { type AuthenticatedUser, CurrentUser } from './decorator/current-user.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -165,6 +167,12 @@ export class AuthController {
   @Get()
   findAll() {
     return this.authService.findAll();
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('profile')
+  getProfile(@CurrentUser() user: AuthenticatedUser) {
+    return user;
   }
 
   @UseGuards(AuthGuard)

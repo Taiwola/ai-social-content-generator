@@ -11,11 +11,24 @@ import { MockAuthMiddleware } from './middleware/mock-auth.middleware';
 import { AccessTokenGuard } from './guard/access-token.guard';
 import { ScopesGuard } from './guard/scopes.guard';
 import { UsersModule } from '../users/users.module';
+import { JwtModule } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import { JwtStrategy } from './strategies/jwt.strategy';
+import { JwtAuthMiddleware } from './middleware/jwt-auth.middleware';
 
 @Module({
-  imports: [OAuthClientModule, UsersModule],
+  imports: [OAuthClientModule, UsersModule, JwtModule.registerAsync({
+    inject: [ConfigService],
+    useFactory: (configService: ConfigService) => ({
+      secret: configService.getOrThrow<string>('JWT_SECRET'),
+      signOptions: {
+        expiresIn: '15m',
+      },
+    }),
+  }),],
   controllers: [AuthController],
-  providers: [AuthService, AccessTokenGuard, ScopesGuard],
+  providers: [AuthService, AccessTokenGuard, ScopesGuard, JwtStrategy, JwtAuthMiddleware],
+  exports: [JwtAuthMiddleware]
 })
 export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

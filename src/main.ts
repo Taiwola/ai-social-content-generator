@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHttpHandler } from './modules/mcp/mcp.handler';
 import { McpService } from './modules/mcp/mcp.service';
+import { JwtAuthMiddleware } from './modules/auth/middleware/jwt-auth.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -17,8 +18,13 @@ async function bootstrap() {
   );
 
   const mcpService = app.get(McpService);
+  const jwtAuthMiddleware = app.get(JwtAuthMiddleware);
 
-  app.use('/mcp', toNodeHandler(createMcpHttpHandler(mcpService)));
+  app.use(
+    '/mcp',
+    jwtAuthMiddleware.use.bind(jwtAuthMiddleware),
+    toNodeHandler(createMcpHttpHandler(mcpService)),
+  );
 
   await app.listen(process.env.PORT ?? 3000);
 }
