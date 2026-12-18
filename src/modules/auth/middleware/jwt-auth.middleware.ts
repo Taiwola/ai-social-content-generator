@@ -30,10 +30,10 @@ export class JwtAuthMiddleware implements NestMiddleware {
                 : null;
 
         if (!match) {
-            response.status(401).json({
-                statusCode: 401,
-                message: 'Missing or malformed Bearer token',
-            });
+            this.sendUnauthorized(
+                response,
+                'Missing or malformed Bearer token',
+            );
             return;
         }
 
@@ -73,10 +73,7 @@ export class JwtAuthMiddleware implements NestMiddleware {
                     const user = await this.usersService.findById(identity.user_id);
 
                     if (!user) {
-                        response.status(401).json({
-                            statusCode: 401,
-                            message: 'Unauthorized',
-                        });
+                        this.sendUnauthorized(response, 'Unauthorized');
                         return;
                     }
 
@@ -91,10 +88,7 @@ export class JwtAuthMiddleware implements NestMiddleware {
                     );
                 } catch (error) {
                     if (error instanceof BadRequestException) {
-                        response.status(401).json({
-                            statusCode: 401,
-                            message: 'Unauthorized',
-                        });
+                        this.sendUnauthorized(response, 'Unauthorized');
                         return;
                     }
 
@@ -102,5 +96,17 @@ export class JwtAuthMiddleware implements NestMiddleware {
                 }
             },
         )(request, response, next);
+    }
+
+    private sendUnauthorized(response: Response, message: string): void {
+        response.setHeader(
+            'WWW-Authenticate',
+            `Bearer resource_metadata="${process.env.MCP_RESOURCE_METADATA_URL}"`,
+        );
+
+        response.status(401).json({
+            statusCode: 401,
+            message,
+        });
     }
 }

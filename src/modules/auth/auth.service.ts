@@ -346,7 +346,10 @@ export class AuthService {
   }
 
   async createAccessToken(
-    authorizationCode: Pick<AuthorizationCode, 'client_id' | 'user_id' | 'scope'>,
+    authorizationCode: Pick<
+      AuthorizationCode,
+      'client_id' | 'user_id' | 'scope'
+    > & { family_id: string }
   ): Promise<{ access_token: string; expires_at: string }> {
     const accessToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -354,6 +357,7 @@ export class AuthService {
     await this.accessTokenStorage.createAccessToken({
       token_hash: this.hashValue(accessToken),
       client_id: authorizationCode.client_id,
+      family_id: authorizationCode.family_id,
       user_id: authorizationCode.user_id,
       scope: [...authorizationCode.scope],
       expires_at: expiresAt,
@@ -378,11 +382,12 @@ export class AuthService {
   ) {
     const refreshToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days
+    const familyId = randomUUID()
 
     await this.refreshTokenStorage.updateRefreshTokens((records) => {
       records.push({
         id: randomUUID(),
-        family_id: randomUUID(),
+        family_id: familyId,
         token_hash: this.hashValue(refreshToken),
         client_id: clientId,
         user_id: userId,
@@ -392,7 +397,7 @@ export class AuthService {
       });
     });
 
-    return { refresh_token: refreshToken, expires_at: expiresAt };
+    return { refresh_token: refreshToken, expires_at: expiresAt, family_id: familyId };
   }
 
   async rotateRefreshToken(clientId: string, refreshToken: string) {
@@ -415,6 +420,7 @@ export class AuthService {
         await this.refreshTokenStorage.revokeTokenFamily(
           existingToken.family_id,
         );
+        await this.accessTokenStorage.revokeTokenFamily(existingToken.family_id);
       }
 
       throw new BadRequestException('Refresh token has been revoked');
@@ -446,7 +452,7 @@ export class AuthService {
         await this.refreshTokenStorage.revokeTokenFamily(
           currentToken.family_id,
         );
-
+        await this.accessTokenStorage.revokeTokenFamily(currentToken.family_id);
         throw new BadRequestException('Refresh token reuse detected');
       }
 
@@ -500,7 +506,7 @@ export class AuthService {
     const token = await this.accessTokenStorage.findAccessTokenByHash(hashValue);
     if (
       !token ||
-      token.revoked_at !== null ||
+      token.revoked_at != null ||
       !Number.isFinite(token.expires_at.getTime()) ||
       token.expires_at.getTime() <= Date.now()
     ) {

@@ -75,9 +75,7 @@ export class AuthController {
         tokenDto.client_id,
         tokenDto.redirect_uri!,
       );
-      const accessToken = await this.authService.createAccessToken(
-        authorizationCode,
-      );
+
 
       const refreshToken = await this.authService.refreshToken(
         authorizationCode.client_id,
@@ -85,10 +83,18 @@ export class AuthController {
         authorizationCode.scope,
       )
 
+      const accessToken = await this.authService.createAccessToken(
+        {
+          ...authorizationCode,
+          family_id: refreshToken.family_id
+        }
+      );
+
+
       return {
         access_token: accessToken.access_token,
         token_type: 'Bearer',
-        expires_in: 3600,
+        expires_in: 25200,
         refresh_token: refreshToken.refresh_token,
       };
     }
@@ -105,7 +111,7 @@ export class AuthController {
       return {
         access_token: tokens.access_token,
         token_type: 'Bearer',
-        expires_in: 3600,
+        expires_in: 25200,
         refresh_token: tokens.refresh_token,
       };
     }

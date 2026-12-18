@@ -14,6 +14,9 @@ export class AccessToken {
   @Column({ unique: true })
   token_hash!: string;
 
+  @Column({nullable: true})
+  family_id!: string;
+
   @Column()
   client_id!: string;
 

@@ -30,6 +30,7 @@ import {
 import { AUTHORIZATION_CODE_STORAGE } from '@/services/jsonStorageService/authorization-code-storage.interface';
 import { PENDING_AUTHORIZATION_STORAGE } from '@/services/jsonStorageService/pending-authorization-storage.interface';
 import { REFRESH_TOKEN_STORAGE } from '@/services/jsonStorageService/refresh-token-storage.interface';
+import { AuthMetadataController } from './auth-metadata.controller';
 
 @Module({
   imports: [
@@ -51,7 +52,7 @@ import { REFRESH_TOKEN_STORAGE } from '@/services/jsonStorageService/refresh-tok
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AuthMetadataController],
   providers: [
     AuthService,
     AccessTokenGuard,

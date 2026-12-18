@@ -7,6 +7,8 @@ export interface AccessTokenStorage {
     accessToken: Omit<AccessToken, 'id' | 'issued_at'>,
   ): Promise<AccessToken>;
 
+  revokeTokenFamily(familyId: string): Promise<boolean>;
+
   revokeAccessToken(
     tokenHash: string,
     clientId: string,

@@ -29,6 +29,18 @@ export class TypeOrmAccessTokenStorageService
         return this.accessTokenRepository.save(accessToken);
     }
 
+    async revokeTokenFamily(familyId: string): Promise<boolean> {
+        const result = await this.accessTokenRepository
+            .createQueryBuilder()
+            .update(AccessToken)
+            .set({ revoked_at: new Date() })
+            .where('family_id = :familyId', { familyId })
+            .andWhere('revoked_at IS NULL')
+            .execute();
+
+        return (result.affected ?? 0) > 0;
+    }
+
     async revokeAccessToken(
         tokenHash: string,
         clientId: string,
