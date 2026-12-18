@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { authContext } from '../auth/context/auth.context';
 import { User } from '../users/entities/user.entity';
 import { PostsService } from '../posts/posts.service';
+import { Post } from '../posts/entities/post.entity';
 
 @Injectable()
 export class McpService implements OnModuleInit {
@@ -37,6 +38,21 @@ export class McpService implements OnModuleInit {
                 message: 'At least one profile field must be provided.',
             },
         );
+
+        const updatePostSchema = z.object({
+            postId: z.string().uuid(),
+            title: z.string().min(1).max(150).optional(),
+            content: z.string().min(1).optional(),
+        }).refine(
+            (data) => data.title !== undefined || data.content !== undefined,
+            {
+                message: 'At least one field (title or content) must be provided',
+            },
+        );
+
+        const deletePostSchema = z.object({
+            postId: z.string().uuid(),
+        });
 
         this.server.registerTool(
             'get_application_info',
@@ -238,7 +254,132 @@ export class McpService implements OnModuleInit {
                 };
             },
         );
-        
+
+        this.server.registerTool(
+            'get_user_posts',
+            {
+                description: 'Retrieves all posts belonging to the authenticated user.',
+                annotations: {
+                    readOnlyHint: true,
+                    destructiveHint: false,
+                    idempotentHint: true,
+                    openWorldHint: false,
+                },
+            },
+            async () => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    return {
+                        isError: true,
+                        content: [
+                            {
+                                type: 'text',
+                                text: 'Authentication context is unavailable.',
+                            },
+                        ],
+                    };
+                }
+
+                const [posts, total] = await this.postsService.find({
+                    userId: context.userId,
+                });
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify({
+                                total,
+                                posts,
+                            }),
+                        },
+                    ],
+                };
+            },
+        );
+
+
+        this.server.registerTool(
+            'update_post',
+            {
+                description: 'Updates an existing post belonging to the authenticated user.',
+                inputSchema: updatePostSchema.shape,
+            },
+            async ({ postId, title, content }) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    throw new Error('Unauthenticated');
+                }
+
+                const post = await this.postsService.findOne({
+                    id: postId,
+                    userId: context.userId,
+                });
+
+                if (!post) {
+                    throw new Error('Post not found');
+                }
+
+                const updatedPost = await this.postsService.update(post, {
+                    postId,
+                    title,
+                    content,
+                });
+
+                if (!updatedPost) {
+                    throw new Error('Unable to update post');
+                }
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify(this.serializePost(updatedPost)),
+                        },
+                    ],
+                };
+            },
+        );
+
+
+        this.server.registerTool(
+            'delete_post',
+            {
+                description: 'Deletes a post belonging to the authenticated user.',
+                inputSchema: deletePostSchema.shape,
+            },
+            async ({ postId }) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    throw new Error('Unauthenticated');
+                }
+
+                const deletedCount = await this.postsService.remove({
+                    id: postId,
+                    userId: context.userId,
+                });
+
+                if (deletedCount === 0) {
+                    throw new Error('Post not found');
+                }
+
+                return {
+                    content: [
+                        {
+                            type: 'text',
+                            text: JSON.stringify({
+                                message: 'Post deleted successfully',
+                                postId,
+                            }),
+                        },
+                    ],
+                };
+            },
+        );
+
     }
 
 
@@ -248,6 +389,14 @@ export class McpService implements OnModuleInit {
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,
+        };
+    }
+
+    private serializePost(post: Post) {
+        return {
+            id: post.id,
+            title: post.title,
+            content: post.content
         };
     }
 
@@ -273,5 +422,65 @@ export class McpService implements OnModuleInit {
 
     onModuleInit() {
         this.registerTools();
+        this.server.registerResource(
+            'user-profile',
+            'user://profile',
+            {
+                description: 'The authenticated user profile.',
+                mimeType: 'application/json',
+            },
+            async (uri) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    throw new Error('Unauthenticated');
+                }
+
+                const user = await this.usersService.findById(context.userId);
+
+                if (!user) {
+                    throw new Error('User not found');
+                }
+
+                return {
+                    contents: [
+                        {
+                            uri: uri.href,
+                            mimeType: 'application/json',
+                            text: JSON.stringify(this.serializeUserProfile(user)),
+                        },
+                    ],
+                };
+            },
+        );
+        this.server.registerResource(
+            'user-posts',
+            'user://posts',
+            {
+                description: 'The authenticated user posts.',
+                mimeType: 'application/json',
+            },
+            async (uri) => {
+                const context = authContext.getStore();
+
+                if (!context) {
+                    throw new Error('Unauthenticated');
+                }
+
+                const [posts] = await this.postsService.find({
+                    userId: context.userId,
+                });
+
+                return {
+                    contents: [
+                        {
+                            uri: uri.href,
+                            mimeType: 'application/json',
+                            text: JSON.stringify(posts.map(this.serializePost)),
+                        },
+                    ],
+                };
+            },
+        );
     }
 }

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
 import { Post } from './entities/post.entity';
 import { CreatePostDto } from './dto/create-post.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
 
 @Injectable()
 export class PostsService implements IService<Post> {
@@ -26,22 +27,58 @@ export class PostsService implements IService<Post> {
         return post;
     }
 
-    find(filter: unknown): Promise<[Post[], number]> {
-        throw new Error('Method not implemented.');
+    find(
+        filter: FindOptionsWhere<Post>,
+    ): Promise<[Post[], number]> {
+        return this.postRepository.findAndCount({
+            where: filter,
+            order: {
+                createdAt: 'DESC',
+            },
+        });
     }
+
     findById(id: string): Promise<Post | null> {
-        throw new Error('Method not implemented.');
+        return this.postRepository.findOne({
+            where: { id },
+        });
     }
-    findOne(filter: unknown): Promise<Post | null> {
-        throw new Error('Method not implemented.');
+
+
+    findOne(
+        filter: FindOptionsWhere<Post>,
+    ): Promise<Post | null> {
+        return this.postRepository.findOne({
+            where: filter,
+        });
     }
+
     exists(filter: unknown): Promise<boolean> {
         throw new Error('Method not implemented.');
     }
-    update(entity: Post, data: unknown): Promise<Post | null> {
-        throw new Error('Method not implemented.');
+
+    async update(
+        entity: Post,
+        data: UpdatePostDto,
+        manager?: EntityManager,
+    ): Promise<Post | null> {
+        const repo = manager
+            ? manager.getRepository<Post>(Post)
+            : this.postRepository;
+
+        const updatedPost = repo.merge(entity, {
+            title: data.title,
+            content: data.content,
+        });
+        return repo.save(updatedPost);
     }
-    remove(filter: unknown): Promise<number> {
-        throw new Error('Method not implemented.');
+
+    async remove(
+        filter: FindOptionsWhere<Post>,
+    ): Promise<number> {
+        const result = await this.postRepository.delete(filter);
+
+        return result.affected ?? 0;
     }
+    
 }
