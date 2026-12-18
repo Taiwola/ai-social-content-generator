@@ -20,10 +20,12 @@ async function bootstrap() {
   const mcpService = app.get(McpService);
   const jwtAuthMiddleware = app.get(JwtAuthMiddleware);
 
+  const mcpHandler = createMcpHttpHandler(mcpService);
+
   app.use(
     '/mcp',
     jwtAuthMiddleware.use.bind(jwtAuthMiddleware),
-    toNodeHandler(createMcpHttpHandler(mcpService)),
+    toNodeHandler(mcpHandler),
   );
 
   await app.listen(process.env.PORT ?? 3000);

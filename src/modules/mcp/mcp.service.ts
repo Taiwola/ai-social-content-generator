@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { McpServer } from '@modelcontextprotocol/server';
 import { UsersService } from '../users/users.service';
 import { z } from 'zod';
@@ -8,20 +8,14 @@ import { PostsService } from '../posts/posts.service';
 import { Post } from '../posts/entities/post.entity';
 
 @Injectable()
-export class McpService implements OnModuleInit {
-    private readonly server: McpServer;
+export class McpService {
 
     constructor(
         private readonly usersService: UsersService,
         private readonly postsService: PostsService
-    ) {
-        this.server = new McpServer({
-            name: 'ai-content',
-            version: '0.0.1',
-        });
-    }
+    ) { }
 
-    private registerTools(): void {
+    private registerTools(server: McpServer): void {
 
         const createPostSchema = z.object({
             title: z.string().min(1).max(150),
@@ -54,7 +48,7 @@ export class McpService implements OnModuleInit {
             postId: z.string().uuid(),
         });
 
-        this.server.registerTool(
+        server.registerTool(
             'get_application_info',
             {
                 description: 'Returns basic information about the AI Content application.',
@@ -73,7 +67,7 @@ export class McpService implements OnModuleInit {
             }),
         );
 
-        this.server.registerTool(
+        server.registerTool(
             'get_user_profile',
             {
                 description: 'Retrieves the authenticated user profile.',
@@ -136,7 +130,7 @@ export class McpService implements OnModuleInit {
             },
         );
 
-        this.server.registerTool(
+        server.registerTool(
             'update_user_profile',
             {
                 description: 'Updates the authenticated user first name and last name.',
@@ -206,7 +200,7 @@ export class McpService implements OnModuleInit {
         );
 
 
-        this.server.registerTool(
+        server.registerTool(
             'create_post',
             {
                 description: 'Creates a post for the authenticated user.',
@@ -255,7 +249,7 @@ export class McpService implements OnModuleInit {
             },
         );
 
-        this.server.registerTool(
+        server.registerTool(
             'get_user_posts',
             {
                 description: 'Retrieves all posts belonging to the authenticated user.',
@@ -300,7 +294,7 @@ export class McpService implements OnModuleInit {
         );
 
 
-        this.server.registerTool(
+        server.registerTool(
             'update_post',
             {
                 description: 'Updates an existing post belonging to the authenticated user.',
@@ -344,7 +338,7 @@ export class McpService implements OnModuleInit {
         );
 
 
-        this.server.registerTool(
+        server.registerTool(
             'delete_post',
             {
                 description: 'Deletes a post belonging to the authenticated user.',
@@ -415,14 +409,36 @@ export class McpService implements OnModuleInit {
         return context.scope?.includes(requiredScope) ?? false;
     }
 
-    getServer(): McpServer {
-        return this.server;
+
+    private postsResourceNotifier?: () => void;
+
+    setPostsResourceNotifier(notifier: () => void): void {
+        this.postsResourceNotifier = notifier;
+    }
+
+    private notifyPostsResourceChanged(): void {
+        this.postsResourceNotifier?.();
     }
 
 
-    onModuleInit() {
-        this.registerTools();
-        this.server.registerResource(
+    createServer(): McpServer {
+        const server = new McpServer(
+            {
+                name: 'ai-content',
+                version: '0.0.1',
+            },
+            {
+                capabilities: {
+                    resources: {
+                        subscribe: true,
+                    },
+                },
+            },
+        );
+
+        this.registerTools(server);
+
+        server.registerResource(
             'user-profile',
             'user://profile',
             {
@@ -453,7 +469,7 @@ export class McpService implements OnModuleInit {
                 };
             },
         );
-        this.server.registerResource(
+        server.registerResource(
             'user-posts',
             'user://posts',
             {
@@ -483,7 +499,7 @@ export class McpService implements OnModuleInit {
             },
         );
 
-        this.server.registerPrompt(
+        server.registerPrompt(
             'generate_social_post',
             {
                 title: 'Generate Social Media Post',
@@ -505,5 +521,7 @@ export class McpService implements OnModuleInit {
                 ],
             }),
         );
+
+        return server
     }
 }
