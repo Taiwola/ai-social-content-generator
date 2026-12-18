@@ -482,5 +482,28 @@ export class McpService implements OnModuleInit {
                 };
             },
         );
+
+        this.server.registerPrompt(
+            'generate_social_post',
+            {
+                title: 'Generate Social Media Post',
+                description: 'Generate a social media post based on a topic and tone.',
+                argsSchema: {
+                    topic: z.string().min(1),
+                    tone: z.string().min(1),
+                },
+            },
+            ({ topic, tone }) => ({
+                messages: [
+                    {
+                        role: 'user',
+                        content: {
+                            type: 'text',
+                            text: `Create a social media post about "${topic}" using a ${tone} tone. Make it engaging, clear, and suitable for social media.`,
+                        },
+                    },
+                ],
+            }),
+        );
     }
 }
