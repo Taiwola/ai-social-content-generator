@@ -233,6 +233,8 @@ export class McpService {
                     userId: context.userId,
                 });
 
+                this.notifyPostsResourceChanged();
+
                 return {
                     content: [
                         {
@@ -326,6 +328,8 @@ export class McpService {
                     throw new Error('Unable to update post');
                 }
 
+                this.notifyPostsResourceChanged();
+
                 return {
                     content: [
                         {
@@ -359,6 +363,8 @@ export class McpService {
                 if (deletedCount === 0) {
                     throw new Error('Post not found');
                 }
+
+                this.notifyPostsResourceChanged();
 
                 return {
                     content: [

@@ -21,6 +21,10 @@ async function bootstrap() {
   const jwtAuthMiddleware = app.get(JwtAuthMiddleware);
 
   const mcpHandler = createMcpHttpHandler(mcpService);
+  
+  mcpService.setPostsResourceNotifier(() => {
+    mcpHandler.notify.resourceUpdated('user://posts');
+  });
 
   app.use(
     '/mcp',
