@@ -3,6 +3,7 @@ import {
     IsEmail,
     IsIn,
     IsNotEmpty,
+    IsOptional,
     IsString,
     Matches,
     MaxLength,
@@ -66,15 +67,15 @@ export class AuthorizationRequestDto {
 
 
 export class LoginDto {
-  @IsEmail()
-  @IsNotEmpty()
-  email!: string;
+    @IsEmail()
+    @IsNotEmpty()
+    email!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(8)
-  @MaxLength(128)
-  password!: string;
+    @IsString()
+    @IsNotEmpty()
+    @MinLength(8)
+    @MaxLength(128)
+    password!: string;
 }
 
 
@@ -100,7 +101,7 @@ export class RevokeRefreshTokenDto {
 export class ConsentDecisionDto {
     @IsNotEmpty()
     @IsString()
-     @IsIn(['approve', 'deny'])
+    @IsIn(['approve', 'deny'])
     decision!: 'approve' | 'deny';
 }
 
@@ -133,4 +134,20 @@ export class TokenRequestDto {
     @IsNotEmpty()
     @IsString()
     refresh_token?: string;
+}
+
+
+export class RevokeTokenDto {
+    @IsNotEmpty()
+    @IsString()
+    token!: string;
+
+    @IsOptional()
+    @IsString()
+    @IsIn(['access_token', 'refresh_token'])
+    token_type_hint?: 'access_token' | 'refresh_token';
+
+    @IsNotEmpty()
+    @IsString()
+    client_id!: string;
 }

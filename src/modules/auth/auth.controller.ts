@@ -21,8 +21,8 @@ import {
   ConsentDecisionDto,
   CreateAuthDto,
   LoginDto,
-  RevokeAccessTokenDto,
   RevokeRefreshTokenDto,
+  RevokeTokenDto,
   TokenRequestDto,
 } from './dto/create-auth.dto';
 import type { UpdateAuthDto } from './dto/update-auth.dto';
@@ -122,9 +122,14 @@ export class AuthController {
 
   @HttpCode(HttpStatus.OK)
   @Post('oauth/revoke')
-  async revokeAccessToken(@Body() revokeDto: RevokeAccessTokenDto) {
-    await this.authService.revokeAccessToken(revokeDto.access_token, revokeDto.client_id);
-    return
+  async revokeAccessToken(@Body() revokeDto: RevokeTokenDto) {
+    await this.authService.revokeToken(
+      revokeDto.token,
+      revokeDto.client_id,
+      revokeDto.token_type_hint,
+    );
+
+    return;
   }
 
   @HttpCode(HttpStatus.OK)

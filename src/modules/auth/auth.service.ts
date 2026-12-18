@@ -477,6 +477,34 @@ export class AuthService {
     await this.refreshTokenStorage.revokeRefreshToken(hashValue, clientId);
   }
 
+  async revokeToken(
+    token: string,
+    clientId: string,
+    tokenTypeHint?: 'access_token' | 'refresh_token',
+  ): Promise<void> {
+    const tokenHash = this.hashValue(token);
+
+    if (tokenTypeHint === 'access_token') {
+      await this.revokeAccessToken(token, clientId);
+      return;
+    }
+
+    if (tokenTypeHint === 'refresh_token') {
+      await this.revokeRefreshToken(token, clientId);
+      return;
+    }
+
+    const accessToken =
+      await this.accessTokenStorage.findAccessTokenByHash(tokenHash);
+
+    if (accessToken && accessToken.client_id === clientId) {
+      await this.revokeAccessToken(token, clientId);
+      return;
+    }
+
+    await this.revokeRefreshToken(token, clientId);
+  }
+
   private hashValue(code: string): string {
     return createHash('sha256').update(code).digest('hex');
   }
