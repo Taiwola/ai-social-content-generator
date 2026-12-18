@@ -20,6 +20,9 @@ export class OAuthPendingAuthorization {
   @Column()
   state!: string;
 
+  @Column({nullable: true})
+  resource!: string;
+
   @Column()
   code_challenge!: string;
 

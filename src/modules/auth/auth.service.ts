@@ -205,6 +205,10 @@ export class AuthService {
       throw new BadRequestException('Only public clients are supported');
     }
 
+    if (input.resource !== process.env.MCP_RESOURCE_URL) {
+      throw new BadRequestException('Invalid resource');
+    }
+
     const redirectUriValid = await this.oauthClientService.validateRedirectUri(
       input.client_id,
       input.redirect_uri,
@@ -480,29 +484,44 @@ export class AuthService {
   async revokeToken(
     token: string,
     clientId: string,
-    tokenTypeHint?: 'access_token' | 'refresh_token',
+    tokenTypeHint?: string,
   ): Promise<void> {
     const tokenHash = this.hashValue(token);
 
     if (tokenTypeHint === 'access_token') {
-      await this.revokeAccessToken(token, clientId);
-      return;
+      const accessToken =
+        await this.accessTokenStorage.findAccessTokenByHash(tokenHash);
+
+      if (accessToken?.client_id === clientId) {
+        await this.revokeAccessToken(token, clientId);
+        return;
+      }
     }
 
     if (tokenTypeHint === 'refresh_token') {
-      await this.revokeRefreshToken(token, clientId);
-      return;
+      const refreshToken =
+        await this.refreshTokenStorage.findRefreshTokenByHash(tokenHash);
+
+      if (refreshToken?.client_id === clientId) {
+        await this.revokeRefreshToken(token, clientId);
+        return;
+      }
     }
 
     const accessToken =
       await this.accessTokenStorage.findAccessTokenByHash(tokenHash);
 
-    if (accessToken && accessToken.client_id === clientId) {
+    if (accessToken?.client_id === clientId) {
       await this.revokeAccessToken(token, clientId);
       return;
     }
 
-    await this.revokeRefreshToken(token, clientId);
+    const refreshToken =
+      await this.refreshTokenStorage.findRefreshTokenByHash(tokenHash);
+
+    if (refreshToken?.client_id === clientId) {
+      await this.revokeRefreshToken(token, clientId);
+    }
   }
 
   private hashValue(code: string): string {

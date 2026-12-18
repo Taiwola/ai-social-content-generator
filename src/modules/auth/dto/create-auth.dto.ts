@@ -63,6 +63,10 @@ export class AuthorizationRequestDto {
     @IsString()
     @Equals('S256')
     code_challenge_method!: string;
+
+    @IsNotEmpty()
+    @IsString()
+    resource!: string;
 }
 
 
@@ -144,8 +148,7 @@ export class RevokeTokenDto {
 
     @IsOptional()
     @IsString()
-    @IsIn(['access_token', 'refresh_token'])
-    token_type_hint?: 'access_token' | 'refresh_token';
+    token_type_hint?: string;
 
     @IsNotEmpty()
     @IsString()
