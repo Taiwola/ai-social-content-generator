@@ -23,6 +23,9 @@ export class OAuthAuthorizationCode {
   @Column()
   redirect_uri!: string;
 
+  @Column({nullable: true})
+  resource!: string;
+
   @Column('text', { array: true })
   scope!: string[];
 

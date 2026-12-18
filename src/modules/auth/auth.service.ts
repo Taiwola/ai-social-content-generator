@@ -126,6 +126,7 @@ export class AuthService {
       code_challenge: pendingAuthorization.code_challenge,
       code_challenge_method: 'S256',
       redirect_uri: pendingAuthorization.redirect_uri,
+      resource: pendingAuthorization.resource,
       scope: [...pendingAuthorization.scope],
       expires_at: new Date(
         Date.now() + AUTHORIZATION_CODE_TTL_MS,
@@ -295,6 +296,7 @@ export class AuthService {
       redirect_uri: input.redirect_uri,
       scope: input.scope.trim().split(/\s+/),
       state: input.state,
+      resource: input.resource,
       code_challenge: input.code_challenge,
       code_challenge_method: 'S256',
       decided_at: null,
